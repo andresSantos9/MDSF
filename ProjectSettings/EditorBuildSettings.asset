@@ -8,5 +8,14 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Mult-perspective_toolkit/StoryDefinition/Scenes/EgoOperational.unity
+    guid: 02ff69432050017488de41dc4e60efeb
+  - enabled: 1
+    path: Assets/Mult-perspective_toolkit/StoryDefinition/Scenes/EmbodiedOperational.unity
+    guid: a0311ee470beff444bc3be5268e58b71
+  - enabled: 1
+    path: Assets/Mult-perspective_toolkit/StoryDefinition/Scenes/ExoOperational.unity
+    guid: aa645cd94002558408cdb2dab2bfe759
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
