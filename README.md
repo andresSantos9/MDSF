@@ -10,6 +10,28 @@ The toolkit generates a radial navigation menu from a structured story definitio
 - Selecting a button loads the associated Unity scene.
 - The complete menu can persist across scene changes.
 
+## Requirements
+
+The toolkit has been developed and tested with the following Unity version:
+
+| Software | Version |
+|----------|---------|
+| Unity Editor | **6000.4.2f1 (Unity 6 LTS)** |
+
+### Compatibility
+
+- **Recommended:** Unity **6000.4.2f1**
+- Earlier Unity 6 versions may work but have not been validated.
+- Older Unity releases (2022 LTS, 2023 LTS, etc.) are **not officially supported**.
+
+The toolkit relies on Unity 6 APIs and editor workflows, including:
+
+- Build Profiles
+- Unity 6 UI workflow
+- `SceneManager.LoadSceneAsync`
+- `ScriptableObject`-based story definitions
+- Custom Editor tooling
+
 ## Features
 
 - Story-driven radial menu generation.
