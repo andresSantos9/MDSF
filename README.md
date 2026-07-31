@@ -1,212 +1,632 @@
-# Multiperspective Story Radial Menu Toolkit
+# Multiperspective Immersive Storytelling Toolkit
 
-A reusable Unity toolkit for designing **multiperspective immersive data stories for contested socio-technical systems**.
+A reusable Unity toolkit for authoring immersive stories that present the same topic through multiple stakeholder or thematic perspectives.
 
-The toolkit generates a radial navigation menu from a structured story definition:
+The toolkit organises a story into **branches**. Each branch represents one perspective and is associated with one Unity scene. Inside that scene, **viewpoints** define the spatial positions from which the user can observe or experience that perspective.
 
-- Each **branch** represents a perspective, stakeholder, interpretation, topic, or narrative path.
-- Each **button** represents a Unity scene belonging to that branch.
-- The order of scenes inside a branch determines their radial depth.
-- Selecting a button loads the associated Unity scene.
-- The complete menu can persist across scene changes.
+---
 
 ## Requirements
 
-The toolkit has been developed and tested with the following Unity version:
+The toolkit has been developed and tested with:
 
-| Software | Version |
-|----------|---------|
-| Unity Editor | **6000.4.2f1 (Unity 6 LTS)** |
+| Component | Version |
+|---|---|
+| Unity Editor | **6000.4.2f1** |
+| Unity generation | Unity 6 |
+| UI text | TextMeshPro |
+| Scene loading | Unity Scene Management |
 
-### Compatibility
+### Recommended Unity version
 
-- **Recommended:** Unity **6000.4.2f1**
-- Earlier Unity 6 versions may work but have not been validated.
-- Older Unity releases (2022 LTS, 2023 LTS, etc.) are **not officially supported**.
+Use:
 
-The toolkit relies on Unity 6 APIs and editor workflows, including:
+```text
+Unity 6000.4.2f1
+```
 
-- Build Profiles
-- Unity 6 UI workflow
-- `SceneManager.LoadSceneAsync`
-- `ScriptableObject`-based story definitions
-- Custom Editor tooling
+Earlier Unity 6 versions may work but have not been validated against the current toolkit.
 
-## Features
+Older Unity releases are not officially supported.
 
-- Story-driven radial menu generation.
-- Reusable `StoryDefinition` assets.
-- Different numbers of scenes per branch.
-- Automatic button labels from scene titles.
-- Automatic Unity scene assignment.
-- Asynchronous scene loading.
-- Persistent navigation across scenes.
-- Edit Mode generation through a custom Inspector.
-- Runtime rebinding of generated buttons.
-- Prefab connection preservation in Edit Mode.
-- Unity Undo support.
-- Configurable radial layout:
-  - Initial radius.
-  - Depth spacing.
-  - Start angle.
-  - Clockwise or counterclockwise distribution.
-  - Optional button rotation.
+---
 
-## Story model
+## Purpose
+
+The toolkit supports the creation of immersive narratives about contested, complex or socio-technical topics.
+
+Instead of presenting one authoritative linear account, a story can be divided into several perspectives, for example:
+
+- Citizens.
+- Public institutions.
+- Technology providers.
+- Environmental organisations.
+- Local communities.
+- Domain experts.
+- Policy makers.
+
+Each perspective is represented as a branch with its own scene and spatial viewpoints.
+
+---
+
+## Core Concept
 
 ```text
 Story
-└── Branch / Perspective
-    └── Story Scene / Button
-        ├── Scene ID
-        ├── Display title
-        ├── Description
-        └── Unity Scene asset
+│
+├── Branch: Perspective A
+│   ├── Unity Scene
+│   └── Viewpoints
+│       ├── Viewpoint A1
+│       ├── Viewpoint A2
+│       └── Viewpoint A3
+│
+├── Branch: Perspective B
+│   ├── Unity Scene
+│   └── Viewpoints
+│       ├── Viewpoint B1
+│       └── Viewpoint B2
+│
+└── Branch: Perspective C
+    ├── Unity Scene
+    └── Viewpoints
+        ├── Viewpoint C1
+        ├── Viewpoint C2
+        └── Viewpoint C3
 ```
+
+The main navigation unit is:
+
+```text
+Branch + Viewpoint
+```
+
+It is not:
+
+```text
+Button = Unity Scene
+```
+
+Instead:
+
+```text
+Button = Viewpoint inside a Branch scene
+```
+
+---
+
+## Narrative Model
+
+### Story
+
+A `Story` represents the complete immersive narrative.
+
+It includes:
+
+- A stable story identifier.
+- A title.
+- A description.
+- A collection of branches.
 
 Example:
 
 ```text
-Story: Urban Surveillance
-
-├── Citizens
-│   ├── Daily Experience
-│   ├── Privacy Concerns
-│   └── Community Response
-│
-├── Local Government
-│   ├── Policy Motivation
-│   └── System Deployment
-│
-└── Technology Provider
-    ├── System Design
-    ├── Data Processing
-    └── Commercial Interests
+Story ID: urban-surveillance
+Story Title: Urban Surveillance
+Description: A multiperspective story about the deployment and social
+             implications of surveillance technologies in public space.
 ```
 
-## Recommended project structure
+### Branch
+
+A `Branch` represents one perspective on the story topic.
+
+A branch may correspond to:
+
+- A stakeholder.
+- An institution.
+- A community.
+- A thematic dimension.
+- A political position.
+- A technical interpretation.
+- An economic interest.
+- A social or environmental concern.
+
+Each branch is associated with exactly one Unity scene.
+
+Example:
+
+```text
+Branch: Citizens
+Scene: Citizens.unity
+```
+
+Another branch in the same story may use a different scene:
+
+```text
+Branch: Local Government
+Scene: LocalGovernment.unity
+```
+
+### Viewpoint
+
+A `Viewpoint` represents a spatial observation position inside a branch scene.
+
+A viewpoint does not represent another Unity scene.
+
+It identifies where the camera, XR Origin or user rig should be placed inside the currently loaded branch scene.
+
+A viewpoint can represent:
+
+- A physical location.
+- A stakeholder's working environment.
+- A location from which an event is observed.
+- A narrative moment expressed spatially.
+- A different framing of the same environment.
+- A point from which specific content becomes visible or audible.
+
+Example:
+
+```text
+Branch: Citizens
+Scene: Citizens.unity
+
+Viewpoints:
+├── Street
+├── Home
+└── Public Protest
+```
+
+All three viewpoints belong to `Citizens.unity`.
+
+---
+
+## Separation of Responsibilities
+
+The toolkit separates narrative metadata from spatial scene authoring.
+
+```text
+StoryDefinition
+    Defines narrative structure and references.
+
+Unity Branch Scene
+    Contains the environment and spatial viewpoints.
+
+StoryNavigationManager
+    Loads scenes and activates viewpoints.
+
+Story Radial Menu
+    Presents branches and viewpoints to the user.
+```
+
+This separation avoids storing scene-specific coordinates inside a reusable data asset.
+
+---
+
+## StoryDefinition
+
+`StoryDefinition` is a `ScriptableObject` that stores the global narrative structure.
+
+It should contain:
+
+```text
+StoryDefinition
+├── Story ID
+├── Story Title
+├── Description
+└── Branches
+    ├── Branch ID
+    ├── Branch Title
+    ├── Description
+    ├── Unity Scene reference
+    └── Viewpoint metadata
+        ├── Viewpoint ID
+        ├── Display Title
+        └── Description
+```
+
+The `StoryDefinition` should not store scene-space transforms.
+
+It should not store:
+
+```text
+Viewpoint position
+Viewpoint rotation
+Camera Transform reference
+XR Origin Transform reference
+Scene GameObject reference
+```
+
+---
+
+## StoryBranch
+
+A branch definition should contain information similar to:
+
+```text
+Branch ID
+Branch Title
+Description
+Scene Asset
+Scene Path
+Viewpoint Definitions
+```
+
+Conceptual structure:
+
+```csharp
+[System.Serializable]
+public class StoryBranch
+{
+    public string branchId;
+    public string branchTitle;
+
+    [TextArea]
+    public string description;
+
+#if UNITY_EDITOR
+    public UnityEditor.SceneAsset sceneAsset;
+#endif
+
+    [SerializeField]
+    private string scenePath;
+
+    public List<StoryViewpointDefinition> viewpoints;
+}
+```
+
+---
+
+## StoryViewpointDefinition
+
+A viewpoint definition contains narrative metadata used by the menu and navigation system.
+
+Conceptual structure:
+
+```csharp
+[System.Serializable]
+public class StoryViewpointDefinition
+{
+    public string viewpointId;
+    public string displayTitle;
+
+    [TextArea]
+    public string description;
+}
+```
+
+It deliberately does not contain:
+
+```csharp
+Vector3 position;
+Quaternion rotation;
+Transform target;
+```
+
+The spatial configuration is managed inside the branch scene.
+
+---
+
+## StoryViewpoint Scene Component
+
+Each branch scene contains one or more GameObjects with a `StoryViewpoint` component.
+
+Example hierarchy:
+
+```text
+Citizens.unity
+│
+├── Environment
+├── StoryContent
+├── Lighting
+└── Viewpoints
+    ├── VP_Street
+    │   └── StoryViewpoint
+    │       └── Viewpoint ID: street
+    │
+    ├── VP_Home
+    │   └── StoryViewpoint
+    │       └── Viewpoint ID: home
+    │
+    └── VP_Protest
+        └── StoryViewpoint
+            └── Viewpoint ID: protest
+```
+
+The GameObject's `Transform` defines:
+
+- World position.
+- World rotation.
+- Optional scale, although viewpoint scale should normally remain `(1, 1, 1)`.
+
+Conceptual component:
+
+```csharp
+using UnityEngine;
+
+public sealed class StoryViewpoint : MonoBehaviour
+{
+    [SerializeField]
+    private string viewpointId;
+
+    public string ViewpointId => viewpointId;
+    public Transform TargetTransform => transform;
+}
+```
+
+---
+
+## Matching Viewpoints
+
+The viewpoint identifier in the `StoryDefinition` must match the identifier of a `StoryViewpoint` inside the corresponding branch scene.
+
+Example metadata:
+
+```text
+StoryDefinition
+└── Branch: citizens
+    └── Viewpoint ID: street
+```
+
+Matching scene object:
+
+```text
+Citizens.unity
+└── VP_Street
+    └── StoryViewpoint
+        └── Viewpoint ID: street
+```
+
+Identifiers should be:
+
+- Unique within their branch.
+- Stable after publication.
+- Written without spaces when possible.
+- Lowercase and hyphenated or lowercase and underscored.
+
+---
+
+## Scene Organisation
+
+Each branch should have its own Unity scene.
+
+Recommended structure:
 
 ```text
 Assets
 └── Multi-perspective_toolkit
-    ├── Scripts
-    │   └── Story
-    │       ├── StoryDefinition.cs
-    │       ├── StorySceneButton.cs
-    │       ├── StoryRadialMenuGenerator.cs
-    │       └── PersistentStoryMenu.cs
-    │
-    ├── Editor
-    │   └── StoryRadialMenuGeneratorEditor.cs
-    │
-    ├── Prefabs
-    │   └── StorySceneButton.prefab
+    ├── Scenes
+    │   ├── Bootstrap.unity
+    │   └── Stories
+    │       └── UrbanSurveillance
+    │           ├── Citizens.unity
+    │           ├── LocalGovernment.unity
+    │           └── TechnologyProvider.unity
     │
     ├── StoryDefinitions
-    │   └── ExampleStory.asset
+    │   └── UrbanSurveillanceStory.asset
     │
-    └── Scenes
-        ├── Bootstrap.unity
-        ├── SceneA.unity
-        ├── SceneB.unity
-        └── SceneC.unity
+    ├── Prefabs
+    │   └── StoryViewpointButton.prefab
+    │
+    ├── Scripts
+    │   ├── Story
+    │   ├── Navigation
+    │   ├── Menu
+    │   └── Viewpoints
+    │
+    └── Editor
 ```
 
-`StoryRadialMenuGeneratorEditor.cs` must be inside an `Editor` folder. Runtime scripts must not be placed inside an `Editor` folder.
+---
 
-## Components
-
-### `StoryDefinition`
-
-A `ScriptableObject` containing the story structure.
-
-It stores:
+## Recommended Branch Scene Hierarchy
 
 ```text
-Story ID
-Story Title
-Description
-Branches
-    Branch ID
-    Branch Title
-    Branch Description
-    Scenes
-        Scene ID
-        Display Title
-        Description
-        Scene Asset
+BranchScene
+├── Environment
+├── StoryContent
+├── Lighting
+├── Audio
+├── Viewpoints
+│   ├── VP_01
+│   ├── VP_02
+│   └── VP_03
+└── SceneMetadata
 ```
 
-### `StoryRadialMenuGenerator`
+When using a persistent XR system, the branch scene should generally not contain another:
 
-Reads a `StoryDefinition` and generates the radial menu.
+```text
+XR Origin
+Main Camera
+EventSystem
+Persistent Story Menu
+```
 
-It determines:
+---
 
-- The number of radial branches.
-- The number of buttons in each branch.
-- The radial position of every button.
-- The `StoryScene` assigned to every button.
+## Navigation Model
 
-### `StorySceneButton`
+Each button identifies:
 
-Connects a generated UI button to one `StoryScene`.
+```text
+Branch ID
+Viewpoint ID
+```
 
-It is responsible for:
+The runtime navigation flow is:
 
-- Displaying the scene title.
-- Enabling or disabling the button.
-- Loading the associated Unity scene.
-- Preventing invalid scene-loading requests.
+```text
+User selects a viewpoint button
+              │
+              ▼
+Navigation Manager receives:
+- Branch ID
+- Viewpoint ID
+              │
+              ▼
+Is the requested branch already active?
+              │
+       ┌──────┴──────┐
+       │             │
+      Yes            No
+       │             │
+       │             ▼
+       │      Load branch scene
+       │             │
+       └──────┬──────┘
+              │
+              ▼
+Find StoryViewpoint by ID
+              │
+              ▼
+Move XR Origin or camera rig
+              │
+              ▼
+Activate the requested perspective
+```
 
-### `PersistentStoryMenu`
+---
 
-Keeps the menu alive when loading another scene by calling:
+## StoryNavigationManager
+
+A central `StoryNavigationManager` should coordinate all runtime navigation.
+
+Its responsibilities include:
+
+- Tracking the active story.
+- Tracking the active branch.
+- Tracking the active viewpoint.
+- Loading branch scenes.
+- Avoiding unnecessary scene reloads.
+- Waiting for asynchronous scene loading.
+- Finding viewpoints by ID.
+- Moving the camera or XR Origin.
+- Reporting missing branches or viewpoints.
+- Preventing simultaneous conflicting navigation requests.
+
+---
+
+## Moving the Camera or XR Origin
+
+For a conventional non-XR application, the system may move the active camera.
+
+For XR, moving only the headset camera is usually incorrect because headset tracking continuously updates the camera's local transform.
+
+The recommended XR behaviour is to move the complete XR Origin or tracking-space root.
+
+```text
+XR Origin
+├── Camera Offset
+│   └── Main Camera
+├── Left Controller
+└── Right Controller
+```
+
+---
+
+## Radial Menu Model
+
+The radial menu represents the story structure spatially.
+
+```text
+One radial direction = One Branch
+One item on that direction = One Viewpoint
+```
+
+The menu can continue using the existing radial layout logic:
+
+```text
+angle = startAngle + branchIndex × angularStep
+
+distance = initialRadius + viewpointIndex × depthSpacing
+```
+
+This layout is visual only. It does not define the viewpoint's position inside the branch scene.
+
+---
+
+## Button Behaviour
+
+Each generated button should be bound to:
+
+```text
+StoryBranch
+StoryViewpointDefinition
+```
+
+A button should display the viewpoint title.
+
+Old model:
+
+```text
+Button
+└── Load its own scene
+```
+
+New model:
+
+```text
+Button
+└── Request navigation to:
+    ├── Branch scene
+    └── Viewpoint ID
+```
+
+---
+
+## Persistent Menu Across Scenes
+
+Recommended hierarchy:
+
+```text
+PersistentStorySystem
+├── StoryNavigationManager
+├── PersistentStoryUI
+│   ├── Canvas
+│   │   └── RadialMenu
+│   └── EventSystem
+└── XR Origin
+```
+
+The persistent root can use:
 
 ```csharp
 DontDestroyOnLoad(gameObject);
 ```
 
-The persistent root object and all its children remain active when scenes are loaded with `LoadSceneMode.Single`.
+Only one instance should exist during the application.
 
-### `StoryRadialMenuGeneratorEditor`
+---
 
-Provides the custom Unity Inspector with:
+## Bootstrap Scene
 
-- Story summary.
-- Generate button.
-- Bind button.
-- Clear button.
-- Layout configuration.
-- Runtime-generation option.
+A dedicated bootstrap scene is recommended.
 
-## Installation
+```text
+Bootstrap.unity
+├── PersistentStorySystem
+│   ├── StoryNavigationManager
+│   ├── XR Origin
+│   ├── PersistentStoryUI
+│   └── EventSystem
+└── Initialisation
+```
 
-1. Copy the runtime scripts into:
+The bootstrap scene should:
 
-   ```text
-   Assets/Multi-perspective_toolkit/Scripts/Story
-   ```
+1. Create the persistent systems.
+2. Load the selected `StoryDefinition`.
+3. Generate or bind the radial menu.
+4. Load the initial branch.
+5. Move the user to the initial viewpoint.
 
-2. Copy the editor script into:
-
-   ```text
-   Assets/Multi-perspective_toolkit/Editor
-   ```
-
-3. Return to Unity and wait for compilation.
-
-4. Open:
-
-   ```text
-   Window > General > Console
-   ```
-
-5. Resolve all compilation errors before continuing.
+---
 
 ## Creating a Story Definition
 
-In the Unity Project window:
+In the Project window:
 
 ```text
 Right-click
@@ -215,611 +635,263 @@ Right-click
 > Story Definition
 ```
 
-Create the asset inside:
+Recommended location:
 
 ```text
 Assets/Multi-perspective_toolkit/StoryDefinitions
 ```
 
-Example:
+---
+
+## Creating Branches
+
+Add one branch for every perspective.
+
+Each branch should define:
 
 ```text
-Story ID: urban-surveillance
-Story Title: Urban Surveillance
-Description: A multiperspective immersive story about urban surveillance.
+Branch ID
+Branch Title
+Description
+Unity Scene
+Viewpoint Definitions
 ```
 
-## Configuring branches
+---
 
-Increase the `Branches` list size.
+## Creating Viewpoint Metadata
 
-Example:
+Inside each branch, add metadata for its viewpoints.
+
+Do not enter world coordinates in the `StoryDefinition`.
+
+---
+
+## Creating Viewpoints in a Branch Scene
+
+Open the branch scene and create:
 
 ```text
-Branches
-├── Element 0
-│   ├── Branch ID: citizens
-│   ├── Branch Title: Citizens
-│   └── Scenes
-│
-├── Element 1
-│   ├── Branch ID: government
-│   ├── Branch Title: Local Government
-│   └── Scenes
-│
-└── Element 2
-    ├── Branch ID: provider
-    ├── Branch Title: Technology Provider
-    └── Scenes
+Viewpoints
+├── VP_Street
+├── VP_Home
+└── VP_Protest
 ```
 
-Each branch becomes one radial direction.
+For each viewpoint:
 
-## Configuring story scenes
+1. Add the `StoryViewpoint` component.
+2. Enter the matching viewpoint ID.
+3. Position the object in the scene.
+4. Rotate it toward the intended observation direction.
+5. Keep its scale at `(1, 1, 1)`.
 
-Inside each branch, increase the `Scenes` list size.
+---
 
-Example:
+## Validation
 
-```text
-Branch: Citizens
+The toolkit should validate:
 
-Scenes
-├── Element 0
-│   ├── Scene ID: daily-experience
-│   ├── Display Title: Daily Experience
-│   ├── Description: ...
-│   └── Scene Asset: CitizenDailyExperience.unity
-│
-├── Element 1
-│   ├── Scene ID: privacy-concerns
-│   ├── Display Title: Privacy Concerns
-│   ├── Description: ...
-│   └── Scene Asset: CitizenPrivacyConcerns.unity
-│
-└── Element 2
-    ├── Scene ID: community-response
-    ├── Display Title: Community Response
-    ├── Description: ...
-    └── Scene Asset: CitizenCommunityResponse.unity
-```
+- Every branch has a unique ID.
+- Every branch references a valid Unity scene.
+- Every viewpoint definition has a unique ID within its branch.
+- Every viewpoint definition has a matching `StoryViewpoint` in the branch scene.
+- Every scene contains no duplicated viewpoint IDs.
+- Every required scene is included in the active Build Profile.
+- The navigation manager can find an XR Origin or camera rig.
+- Only one persistent story system exists.
 
-Scene order determines radial depth:
+---
 
-```text
-Element 0 = closest to the center
-Element 1 = second depth level
-Element 2 = third depth level
-```
+## Build Profile
 
-Different branches can contain different numbers of scenes.
-
-## Creating the button prefab
-
-Create a UI button:
-
-```text
-Right-click Canvas
-> UI
-> Button - TextMeshPro
-```
-
-Rename it:
-
-```text
-StorySceneButton
-```
-
-The prefab root must contain:
-
-```text
-StorySceneButton
-├── RectTransform
-├── Image
-├── Button
-└── StorySceneButton component
-```
-
-The label should contain a `TextMeshProUGUI` component.
-
-Assign the label to:
-
-```text
-StorySceneButton component
-└── Title Text
-```
-
-Save the prefab in:
-
-```text
-Assets/Multi-perspective_toolkit/Prefabs
-```
-
-## Creating the radial menu
-
-Create a Canvas and an empty UI object:
-
-```text
-Canvas
-└── RadialMenu
-```
-
-Configure the `RadialMenu` RectTransform:
-
-```text
-Anchor Min: 0.5, 0.5
-Anchor Max: 0.5, 0.5
-Pivot:      0.5, 0.5
-Position:   0, 0
-```
-
-Add:
-
-```text
-StoryRadialMenuGenerator
-```
-
-Assign:
-
-```text
-Story Definition: your StoryDefinition asset
-Item Prefab: StorySceneButton.prefab
-Content Root: optional
-```
-
-If `Content Root` is empty, the generator uses its own `RectTransform`.
-
-## Radial layout parameters
-
-Recommended initial values:
-
-```text
-Initial Radius: 100
-Depth Spacing:  80
-Start Angle:    90
-Clockwise:      Enabled
-Rotate Items:   Disabled
-```
-
-### Initial Radius
-
-Distance between the center and the first button in each branch.
-
-### Depth Spacing
-
-Additional distance between consecutive scenes in the same branch.
-
-```text
-distance = initialRadius + sceneIndex * depthSpacing
-```
-
-### Start Angle
-
-Orientation of the first branch:
-
-```text
-0 degrees   = right
-90 degrees  = up
-180 degrees = left
-270 degrees = down
-```
-
-### Clockwise
-
-Determines the direction in which branches are distributed.
-
-### Rotate Items
-
-When enabled, buttons rotate according to their branch direction. For readable text buttons, this is normally disabled.
-
-## Generating the menu
-
-Select the object containing `StoryRadialMenuGenerator` and press:
-
-```text
-Generate N Story Scene Buttons
-```
-
-The generated hierarchy resembles:
-
-```text
-RadialMenu
-└── __GeneratedRadialMenu
-    ├── Branch_00
-    │   ├── Scene_00
-    │   ├── Scene_01
-    │   └── Scene_02
-    │
-    ├── Branch_01
-    │   ├── Scene_00
-    │   └── Scene_01
-    │
-    └── Branch_02
-        ├── Scene_00
-        ├── Scene_01
-        └── Scene_02
-```
-
-The generator preserves prefab connections and registers Edit Mode generation with Unity's Undo system.
-
-## Edit Mode and runtime generation
-
-### Recommended: generate in Edit Mode
-
-```text
-Generate On Start: Disabled
-```
-
-Workflow:
-
-```text
-1. Configure the StoryDefinition.
-2. Generate the radial menu in Edit Mode.
-3. Save the Unity scene.
-4. Enter Play Mode.
-5. Existing buttons are rebound to their StoryScene data.
-```
-
-### Runtime generation
-
-```text
-Generate On Start: Enabled
-```
-
-Use this when the generated hierarchy is not saved in the scene. Avoid combining a pre-generated hierarchy with unnecessary runtime regeneration.
-
-## Adding scenes to the Build Profile
-
-Every Unity scene referenced by a `StoryScene` must be included in the active Build Profile.
-
-Open:
-
-```text
-File > Build Profiles
-```
-
-Select the active profile and add all story scenes to:
-
-```text
-Scene List
-```
-
-Example:
-
-```text
-Bootstrap.unity
-ExoOperational.unity
-CitizenDailyExperience.unity
-CitizenPrivacyConcerns.unity
-```
-
-If a scene is missing, Unity reports that it could not be loaded because it was not added to the active Build Profile or shared scene list.
-
-## Persistent menu across scenes
-
-By default, scene objects are destroyed when another scene is loaded with `LoadSceneMode.Single`.
-
-Create a persistent root:
-
-```text
-PersistentStoryUI
-├── Canvas
-│   └── RadialMenu
-│       ├── StoryRadialMenuGenerator
-│       └── __GeneratedRadialMenu
-└── EventSystem
-```
-
-Add `PersistentStoryMenu` to:
-
-```text
-PersistentStoryUI
-```
-
-The object should be at the scene root.
-
-Correct:
-
-```text
-Scene
-├── PersistentStoryUI
-├── XR Origin
-└── Environment
-```
-
-Avoid placing it under another scene object unless that complete parent hierarchy is also intended to persist.
-
-## Avoiding duplicate persistent menus
-
-Only the initial or bootstrap scene should contain `PersistentStoryUI`.
-
-Narrative scenes should not contain another copy of:
-
-```text
-Canvas
-StoryRadialMenuGenerator
-PersistentStoryMenu
-EventSystem
-```
-
-`PersistentStoryMenu` can reject duplicate instances, but avoiding duplicates is preferable.
-
-## EventSystem configuration
-
-The persistent menu requires an active `EventSystem`.
-
-Recommended hierarchy:
-
-```text
-PersistentStoryUI
-├── Canvas
-└── EventSystem
-    ├── EventSystem
-    └── Input System UI Input Module
-```
-
-For XR projects, use the UI input module required by the active XR interaction system.
-
-Do not keep multiple active EventSystems across loaded scenes.
-
-## Canvas render modes
-
-### Screen Space - Overlay
-
-The simplest configuration. It does not require a camera reference.
-
-### Screen Space - Camera
-
-The Canvas references a scene camera. When a new scene is loaded, assign the new active camera to `Canvas.worldCamera`.
-
-Every narrative scene should contain a camera tagged:
-
-```text
-MainCamera
-```
-
-### World Space
-
-Recommended for spatial and XR interfaces.
-
-The menu persists, but its world position also persists. It may need to be repositioned relative to the active XR camera after each scene load.
-
-## Recommended XR architecture
-
-### Persistent XR system
-
-```text
-PersistentXRSystem
-├── XR Origin
-├── Main Camera
-├── Controllers
-├── EventSystem
-└── Story Canvas
-```
-
-Narrative scenes contain only environment and story content.
-
-### XR system per scene
-
-Persist only the story menu and reconnect or reposition it after every scene load.
-
-This requires more scene-specific configuration.
-
-## Scene loading behaviour
-
-Each button loads its assigned scene using:
-
-```csharp
-SceneManager.LoadSceneAsync(
-    storyScene.ScenePath,
-    LoadSceneMode.Single
-);
-```
-
-The persistent menu survives because its root is marked with:
-
-```csharp
-DontDestroyOnLoad(gameObject);
-```
-
-## Updating the story
-
-Regenerate the menu when any of the following changes:
-
-```text
-Branch added
-Branch removed
-Scene added
-Scene removed
-Scene order changed
-```
-
-Use:
-
-```text
-Generate Story Scene Buttons
-```
-
-When only runtime references need to be restored, use:
-
-```text
-Bind Generated Story Buttons
-```
-
-To remove the generated hierarchy, use:
-
-```text
-Clear Generated Story Menu
-```
-
-## Troubleshooting
-
-### Story Definition does not appear in the Create menu
-
-Check:
-
-- `StoryDefinition.cs` is outside every `Editor` folder.
-- The class inherits from `ScriptableObject`.
-- The class has a `CreateAssetMenu` attribute.
-- Unity has no compilation errors.
-- The Create menu is opened in the Project window.
-
-Expected path:
-
-```text
-Create
-> Immersive Storytelling
-> Story Definition
-```
-
-### Generate button is disabled
-
-Check:
-
-- A `StoryDefinition` is assigned.
-- The story contains at least one branch.
-- The story contains at least one scene.
-- An item prefab is assigned.
-- The prefab root has a `RectTransform`.
-- The prefab root has a `StorySceneButton`.
-
-### Buttons are not visible
-
-Check:
-
-- The menu is inside a Canvas.
-- The prefab contains visible UI graphics.
-- Radius and spacing values fit the Canvas.
-- The menu object uses a centered `RectTransform`.
-- The Canvas render mode is configured correctly.
-
-### Scene cannot be loaded
-
-Add the scene to:
+All branch scenes must be included in the active Unity Build Profile.
 
 ```text
 File
 > Build Profiles
-> Active Profile
-> Scene List
 ```
 
-Also confirm that the scene path stored in `StoryDefinition` is valid.
+Add the bootstrap scene and every branch scene.
 
-### Menu disappears after loading a scene
+---
 
-Check:
-
-- `PersistentStoryMenu` is attached to the persistent root.
-- The persistent object is a root GameObject.
-- The Canvas and radial menu are children of that root.
-- Loaded scenes do not contain duplicate menu instances.
-
-### Buttons stop responding after loading a scene
-
-Check:
-
-- The persistent hierarchy contains an `EventSystem`.
-- Narrative scenes do not introduce conflicting EventSystems.
-- The correct UI input module is active.
-- Camera-dependent Canvases reference the new active camera.
-
-### Duplicate menu appears
-
-Only the bootstrap scene should contain the persistent menu. Remove menu instances from narrative scenes.
-
-### Inspector errors when entering Play Mode
-
-Some Unity 6 versions can report editor-only exceptions such as:
+## Suggested Script Architecture
 
 ```text
-MissingReferenceException in GameObjectInspector
-SerializedObjectNotCreatableException in RectTransformEditor
+StoryDefinition.cs
+StoryBranch.cs
+StoryViewpointDefinition.cs
+StoryViewpoint.cs
+StoryNavigationManager.cs
+StoryViewpointButton.cs
+StoryRadialMenuGenerator.cs
+PersistentStorySystem.cs
 ```
 
-These errors can be caused by a locked Inspector retaining a reference to a scene object during Play Mode transitions.
+Editor tools may include:
 
-Possible mitigations:
+```text
+StoryDefinitionEditor.cs
+StoryRadialMenuGeneratorEditor.cs
+StoryViewpointEditor.cs
+StoryValidationWindow.cs
+```
 
-- Unlock all Inspector windows.
-- Close additional Inspector tabs.
-- Avoid selecting generated buttons before entering Play Mode.
-- Reset the Unity layout.
-- Restart Unity.
-- Update to a newer stable Unity patch.
+---
 
-These errors normally do not affect runtime behaviour or final builds.
+## Runtime Workflow
 
-### Menu works in Play Mode but not in a build
+```text
+Application starts
+        │
+        ▼
+Bootstrap scene initialises persistent systems
+        │
+        ▼
+StoryDefinition is loaded
+        │
+        ▼
+Radial menu is generated or rebound
+        │
+        ▼
+Initial branch scene is loaded
+        │
+        ▼
+Initial viewpoint is located
+        │
+        ▼
+XR Origin or camera is moved
+        │
+        ▼
+User selects another menu item
+        │
+        ├── Same branch:
+        │       Move to another viewpoint
+        │
+        └── Different branch:
+                Load branch scene
+                Then move to viewpoint
+```
 
-Check:
+---
 
-- All story scenes are included in the active Build Profile.
-- Runtime scripts are outside `Editor` folders.
-- Runtime classes do not directly depend on `UnityEditor`.
-- The correct input system is enabled.
-- The bootstrap scene is included and loaded first.
+## Architecture Migration
 
-## Current limitations
+The implementation is migrating from:
 
-- Branches are distributed uniformly across 360 degrees.
-- Partial arcs are not yet supported.
-- Button actions currently load Unity scenes.
-- Scene transitions do not yet include a loading screen.
-- World-space XR menus may require recentering after scene changes.
-- Per-branch visual styling is not generated automatically.
-- Progress, visited state and completion state are not yet implemented.
+```text
+Story
+└── Branch
+    └── StoryScene
+        └── One Unity scene per item
+```
 
-## Suggested future extensions
+to:
 
+```text
+Story
+└── Branch
+    ├── One Unity scene
+    └── Viewpoints
+        └── Spatial positions inside that scene
+```
+
+---
+
+## Current Limitations
+
+- The code migration from `StoryScene` to `StoryViewpointDefinition` is not yet complete.
+- One branch maps to one Unity scene.
+- Viewpoints are placed manually inside scenes.
+- Viewpoint IDs must be coordinated manually between assets and scenes.
+- No transition effects are defined.
+- No loading screen is included.
+- No built-in visited or completed state is defined.
+- No Addressables integration is defined.
+- XR teleportation behaviour may require adaptation to the active XR framework.
+
+---
+
+## Planned Features
+
+- Automatic branch-scene creation.
+- Branch-scene templates.
+- Viewpoint placement tools.
+- Align viewpoint to Scene view.
+- Scene gizmos for viewpoint direction.
+- Automatic viewpoint validation.
 - Per-branch colours and icons.
-- Scene thumbnails.
-- Visited and completed scene states.
-- Story progress persistence.
-- Locked and unlocked scenes.
-- Scene-transition animations.
+- Viewpoint thumbnails.
+- Visited-state indicators.
+- Narrative progress tracking.
+- Save and restore.
 - Loading screens.
-- Partial radial arcs.
-- Branch labels.
-- Addressables support.
+- Fade transitions.
 - Additive scene loading.
-- Scene-history and back navigation.
-- XR recentering and gaze-based activation.
-- Narrative relationship visualisation between branches.
+- Addressables support.
+- Story graph visualisation.
+- Back navigation and history.
+- Analytics.
+- Alternative menu layouts.
+- Gaze, controller, hand and tangible interaction.
 
-## Relevant Unity APIs
+---
 
-- `UnityEngine.ScriptableObject`
-- `UnityEngine.CreateAssetMenuAttribute`
-- `UnityEngine.RectTransform`
-- `UnityEngine.UI.Button`
-- `UnityEngine.Object.Instantiate`
-- `UnityEngine.Object.DontDestroyOnLoad`
-- `UnityEngine.SceneManagement.SceneManager`
-- `UnityEngine.SceneManagement.SceneManager.LoadSceneAsync`
-- `UnityEngine.SceneManagement.LoadSceneMode`
-- `UnityEngine.EventSystems.EventSystem`
-- `UnityEditor.Editor`
-- `UnityEditor.CustomEditor`
-- `UnityEditor.PrefabUtility`
-- `UnityEditor.Undo`
-- `UnityEditor.SceneAsset`
-- `UnityEditor.AssetDatabase`
-
-## Recommended workflow
+## Recommended Authoring Workflow
 
 ```text
-1. Create or update a StoryDefinition.
-2. Assign a Unity scene to every StoryScene.
-3. Add all scenes to the active Build Profile.
-4. Configure the StorySceneButton prefab.
-5. Assign the story and prefab to StoryRadialMenuGenerator.
-6. Generate the radial hierarchy in Edit Mode.
-7. Place the menu under PersistentStoryUI.
-8. Add PersistentStoryMenu to the root.
-9. Keep one persistent EventSystem.
-10. Save the bootstrap scene.
-11. Enter Play Mode and test scene navigation.
-12. Build and verify the application outside the Unity Editor.
+1. Create a StoryDefinition.
+2. Define the story metadata.
+3. Add one Branch per perspective or stakeholder.
+4. Create one Unity scene for each Branch.
+5. Assign each scene to its Branch.
+6. Add viewpoint metadata to each Branch.
+7. Open each Branch scene.
+8. Create matching StoryViewpoint GameObjects.
+9. Position and rotate the viewpoints visually.
+10. Add all scenes to the active Build Profile.
+11. Configure the persistent story system.
+12. Generate or update the radial menu.
+13. Test navigation within the same Branch.
+14. Test navigation between Branches.
+15. Test XR Origin or camera placement.
+16. Create and test a standalone build.
 ```
 
+---
+
+## Terminology
+
+| Term | Meaning |
+|---|---|
+| Story | Complete multiperspective narrative |
+| Branch | One stakeholder or thematic perspective |
+| Branch Scene | The Unity scene assigned to a branch |
+| Viewpoint | A spatial observation position inside a branch scene |
+| Viewpoint Definition | Narrative metadata stored in `StoryDefinition` |
+| StoryViewpoint | Scene component defining the actual spatial transform |
+| Navigation Manager | Runtime component that loads scenes and activates viewpoints |
+| Radial Menu | UI representation of branches and viewpoints |
+
+Avoid using `StoryScene` for items that actually represent viewpoints.
+
+---
+
+## Design Principle
+
+> Narrative structure belongs in the `StoryDefinition`; spatial composition belongs in the Unity scene.
+
+This separation allows authors to restructure the narrative without embedding scene transforms in data assets, while scene designers can reposition viewpoints without rewriting the global story definition.
+
+---
+
+## License
+
+Add the selected project license here.
+
+---
+
+## Citation
+
+If this toolkit is released as part of a research project, add the corresponding publication or project citation here.
