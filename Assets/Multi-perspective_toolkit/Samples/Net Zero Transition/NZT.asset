@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1cbee4c41f136d468c0c6d663c79860, type: 3}
+  m_Name: NZT
+  m_EditorClassIdentifier: Assembly-CSharp::StoryDefinition
+  storyId: NZT
+  storyTitle: Net Zero Transition
+  description: Use case of Monash Campus
+  branches:
+  - branchId: B01
+    branchTitle: Operational Perspective
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 183f3bc77fd93b04baa55df5ad193518, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Scenes/Stories/NZT/B01.unity
+    viewpoints:
+    - viewpointId: exocentric
+      displayTitle: 
+      description: 
+    - viewpointId: egocentric
+      displayTitle: 
+      description: 
+    - viewpointId: embodied
+      displayTitle: 
+      description: 
+  - branchId: B02
+    branchTitle: Enviromental
+    description: 
+    sceneAsset: {fileID: 102900000, guid: d328d8e5f8ecf52419fb9e868388134a, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Scenes/Stories/NZT/B02.unity
+    viewpoints: []
+  - branchId: B03
+    branchTitle: Strategic
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 878141d2740ff7949adea61646d80b5e, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Scenes/Stories/NZT/B03.unity
+    viewpoints: []
+  - branchId: B04
+    branchTitle: Experiential
+    description: 
+    sceneAsset: {fileID: 102900000, guid: a83c293974964b04cbf1d75823cbb7b6, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Scenes/Stories/NZT/B04.unity
+    viewpoints: []
+  - branchId: B05
+    branchTitle: Moral/Ethical
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 7e72791e445091a4bb62c850fabf1824, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Scenes/Stories/NZT/B05.unity
+    viewpoints: []
