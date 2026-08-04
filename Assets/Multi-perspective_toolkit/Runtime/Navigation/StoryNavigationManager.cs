@@ -33,7 +33,17 @@ public sealed class StoryNavigationManager : MonoBehaviour
         "Keep this navigation system alive while branch scenes are loaded " +
         "and unloaded."
     )]
+    
     private bool persistAcrossScenes = true;
+
+    [Header("Introduction")]
+
+    [SerializeField]
+    [Tooltip(
+        "Optional introduction controller from the bootstrap scene. " +
+        "It is stopped before activating the first viewpoint."
+    )]
+    private StoryIntroMediaController introMediaController;
 
     [Header("Events")]
 
@@ -50,10 +60,15 @@ public sealed class StoryNavigationManager : MonoBehaviour
 
     private string currentBranchId;
     private string currentBranchScenePath;
+    private string currentViewpointId;
+
+    private StoryViewpoint activeViewpoint;
 
     public StoryDefinition StoryDefinition => storyDefinition;
     public string CurrentBranchId => currentBranchId;
     public string CurrentBranchScenePath => currentBranchScenePath;
+    public string CurrentViewpointId => currentViewpointId;
+    public StoryViewpoint ActiveViewpoint => activeViewpoint;
     public bool IsNavigating => navigationCoroutine != null;
 
     private void Awake()
@@ -61,6 +76,16 @@ public sealed class StoryNavigationManager : MonoBehaviour
         if (persistAcrossScenes)
         {
             DontDestroyOnLoad(gameObject);
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (activeViewpoint != null)
+        {
+            activeViewpoint.Exit();
+            activeViewpoint = null;
+            currentViewpointId = string.Empty;
         }
     }
 
@@ -226,13 +251,51 @@ public sealed class StoryNavigationManager : MonoBehaviour
                 FindFirstObjectByType<StoryRigMover>();
         }
 
-        if (rigMover == null ||
-            !rigMover.MoveTo(viewpoint.NavigationTarget))
+        if (rigMover == null)
+        {
+            Debug.LogError(
+                "Navigation could not find a StoryRigMover.",
+                this
+            );
+
+            if (!destinationWasAlreadyLoaded)
+            {
+                yield return UnloadSceneSafely(
+                    destinationScene
+                );
+            }
+
+            FailNavigation();
+            yield break;
+        }
+
+        if (introMediaController != null &&
+            introMediaController.IsPlaying)
+        {
+            introMediaController.StopIntroduction();
+        }
+
+        StoryViewpoint previousViewpoint =
+            activeViewpoint;
+
+        if (previousViewpoint != null &&
+            previousViewpoint != viewpoint)
+        {
+            previousViewpoint.Exit();
+        }
+
+        if (!rigMover.MoveTo(viewpoint.NavigationTarget))
         {
             Debug.LogError(
                 "Navigation could not move the story rig.",
                 this
             );
+
+            if (previousViewpoint != null &&
+                previousViewpoint != viewpoint)
+            {
+                previousViewpoint.Enter();
+            }
 
             if (!destinationWasAlreadyLoaded)
             {
@@ -254,9 +317,17 @@ public sealed class StoryNavigationManager : MonoBehaviour
         currentBranchScenePath =
             destinationBranch.ScenePath;
 
+        currentViewpointId =
+            viewpoint.ViewpointId;
+
+        activeViewpoint =
+            viewpoint;
+
         SceneManager.SetActiveScene(
             destinationScene
         );
+
+        activeViewpoint.Enter();
 
         if (!string.IsNullOrWhiteSpace(
                 previousBranchScenePath) &&

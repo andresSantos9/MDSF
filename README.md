@@ -6,6 +6,25 @@ The toolkit organises a story into **branches**. Each branch represents one pers
 
 ---
 
+## Current Implementation
+
+The current toolkit includes:
+
+- Story data defined with a `StoryDefinition` ScriptableObject.
+- One Unity scene per story branch.
+- Spatial viewpoints identified by stable IDs.
+- Additive loading and unloading of branch scenes.
+- Camera or XR Origin movement between viewpoints.
+- A generated radial navigation menu.
+- One branch label at the outer end of each radial direction.
+- Optional viewpoint thumbnails and titles.
+- Viewpoint-specific media playback.
+- Complete media stop, reset and restart when leaving and re-entering a viewpoint.
+- A persistent bootstrap scene containing global systems and introduction content.
+
+---
+
+
 ## Requirements
 
 The toolkit has been developed and tested with:
@@ -309,9 +328,10 @@ The spatial configuration is managed inside the branch scene.
 
 ## StoryViewpoint Scene Component
 
-Each branch scene contains one or more GameObjects with a `StoryViewpoint` component.
+Each branch scene contains one or more GameObjects with a `StoryViewpoint`
+component.
 
-Example hierarchy:
+Recommended hierarchy:
 
 ```text
 Citizens.unity
@@ -320,41 +340,43 @@ Citizens.unity
 ├── StoryContent
 ├── Lighting
 └── Viewpoints
+    ├── StoryViewpointRegistry
+    │
     ├── VP_Street
-    │   └── StoryViewpoint
-    │       └── Viewpoint ID: street
+    │   ├── StoryViewpoint
+    │   ├── StoryViewpointMediaController
+    │   └── Media
+    │       ├── Narration
+    │       ├── Character
+    │       ├── Timeline
+    │       └── Particles
     │
     ├── VP_Home
-    │   └── StoryViewpoint
-    │       └── Viewpoint ID: home
+    │   ├── StoryViewpoint
+    │   ├── StoryViewpointMediaController
+    │   └── Media
     │
     └── VP_Protest
-        └── StoryViewpoint
-            └── Viewpoint ID: protest
+        ├── StoryViewpoint
+        ├── StoryViewpointMediaController
+        └── Media
 ```
 
-The GameObject's `Transform` defines:
+The viewpoint GameObject's `Transform` defines its world position and rotation.
 
-- World position.
-- World rotation.
-- Optional scale, although viewpoint scale should normally remain `(1, 1, 1)`.
+`StoryViewpoint` contains:
 
-Conceptual component:
+- The stable viewpoint ID.
+- An optional explicit navigation target.
+- An optional reference to a `StoryViewpointMediaController`.
+- The active/inactive state of the viewpoint.
 
-```csharp
-using UnityEngine;
+When no navigation target is assigned, the viewpoint GameObject's own Transform
+is used.
 
-public sealed class StoryViewpoint : MonoBehaviour
-{
-    [SerializeField]
-    private string viewpointId;
-
-    public string ViewpointId => viewpointId;
-    public Transform TargetTransform => transform;
-}
-```
-
----
+The `StoryViewpointMediaController` should be placed on the same GameObject as
+the corresponding `StoryViewpoint`. Media components may be located on child
+objects and referenced from the controller.
 
 ## Matching Viewpoints
 
@@ -385,6 +407,79 @@ Identifiers should be:
 - Lowercase and hyphenated or lowercase and underscored.
 
 ---
+
+## Viewpoint Media
+
+A viewpoint may control audio, animation, Timeline sequences, particle systems
+and arbitrary GameObjects.
+
+Place one `StoryViewpointMediaController` on the same GameObject as the
+`StoryViewpoint` that owns the media:
+
+```text
+VP_Street
+├── StoryViewpoint
+├── StoryViewpointMediaController
+└── Media
+    ├── Narration
+    │   └── AudioSource
+    ├── Character
+    │   └── Animator
+    ├── Timeline
+    │   └── PlayableDirector
+    └── Particles
+        └── ParticleSystem
+```
+
+### Media Lifecycle
+
+The selected behaviour is complete stop and restart.
+
+When entering a viewpoint:
+
+1. Active objects are enabled.
+2. Animators are reset and started from their configured enter state.
+3. Audio starts from time zero.
+4. Timelines start from time zero.
+5. Particle systems are cleared and restarted.
+
+When exiting a viewpoint:
+
+1. Audio stops and rewinds to time zero.
+2. Timelines stop and return to time zero.
+3. Particles stop and are cleared.
+4. Animators return to their reset or default state and are disabled.
+5. Active objects are disabled.
+
+When the user enters the viewpoint again, all assigned media starts again from
+the beginning.
+
+Disable automatic playback on controlled components:
+
+```text
+AudioSource
+└── Play On Awake: Off
+
+PlayableDirector
+└── Play On Awake: Off
+
+ParticleSystem
+└── Play On Awake: Off
+```
+
+Keep `Initialize As Inactive` enabled on the media controller.
+
+Each Animator entry can define:
+
+```text
+Animator
+Enter State
+Reset State
+Layer
+```
+
+Do not add the viewpoint root itself to `Active Objects`, because disabling it
+would also disable the `StoryViewpoint` and its media controller.
 
 ## Scene Organisation
 
@@ -420,6 +515,24 @@ Assets
 
 ---
 
+## Branch Scene Generation
+
+Branch scenes can be generated from the selected story definition using:
+
+```text
+Assets
+> Create
+> Immersive Storytelling
+> Generate Branch Scenes
+```
+
+The generator creates the recommended branch hierarchy, adds the viewpoint
+registry and scene metadata, assigns the generated scene to its branch, and can
+add it to the active Build Profile.
+
+Generation is non-destructive. Existing branch scenes are not overwritten
+automatically.
+
 ## Recommended Branch Scene Hierarchy
 
 ```text
@@ -429,13 +542,22 @@ BranchScene
 ├── Lighting
 ├── Audio
 ├── Viewpoints
+│   ├── StoryViewpointRegistry
 │   ├── VP_01
+│   │   ├── StoryViewpoint
+│   │   ├── StoryViewpointMediaController
+│   │   └── Media
 │   ├── VP_02
 │   └── VP_03
 └── SceneMetadata
+    └── BranchSceneMetadata
 ```
 
-When using a persistent XR system, the branch scene should generally not contain another:
+The `StoryViewpointRegistry` belongs on the `Viewpoints` root and resolves
+viewpoint IDs inside the loaded branch scene.
+
+When using a persistent XR system, the branch scene should generally not contain
+another:
 
 ```text
 XR Origin
@@ -444,11 +566,9 @@ EventSystem
 Persistent Story Menu
 ```
 
----
-
 ## Navigation Model
 
-Each button identifies:
+Each radial-menu button identifies:
 
 ```text
 Branch ID
@@ -461,52 +581,57 @@ The runtime navigation flow is:
 User selects a viewpoint button
               │
               ▼
-Navigation Manager receives:
-- Branch ID
-- Viewpoint ID
+Validate branch and viewpoint IDs
               │
               ▼
-Is the requested branch already active?
-              │
-       ┌──────┴──────┐
-       │             │
-      Yes            No
-       │             │
-       │             ▼
-       │      Load branch scene
-       │             │
-       └──────┬──────┘
+Load the destination branch scene when required
               │
               ▼
-Find StoryViewpoint by ID
+Validate the StoryViewpointRegistry
               │
               ▼
-Move XR Origin or camera rig
+Resolve the destination StoryViewpoint
               │
               ▼
-Activate the requested perspective
+Exit the previous viewpoint
+and reset its media
+              │
+              ▼
+Move the XR Origin or camera rig
+              │
+              ▼
+Enter the destination viewpoint
+and start its media from the beginning
+              │
+              ▼
+Unload the previous branch scene
+when changing branches
 ```
 
----
+If rig movement fails after the previous viewpoint has been exited, the
+navigation manager restores the previous viewpoint and its media.
 
 ## StoryNavigationManager
 
-A central `StoryNavigationManager` should coordinate all runtime navigation.
+A central `StoryNavigationManager` coordinates runtime navigation.
 
 Its responsibilities include:
 
 - Tracking the active story.
 - Tracking the active branch.
 - Tracking the active viewpoint.
-- Loading branch scenes.
+- Loading branch scenes additively.
 - Avoiding unnecessary scene reloads.
 - Waiting for asynchronous scene loading.
-- Finding viewpoints by ID.
+- Validating the viewpoint registry.
+- Finding viewpoints by stable ID.
+- Exiting the previous viewpoint.
 - Moving the camera or XR Origin.
-- Reporting missing branches or viewpoints.
+- Entering the destination viewpoint.
+- Starting and stopping viewpoint media.
+- Unloading the previous branch scene after successful navigation.
+- Reporting missing branches, scenes or viewpoints.
 - Preventing simultaneous conflicting navigation requests.
-
----
 
 ## Moving the Camera or XR Origin
 
@@ -532,10 +657,12 @@ The radial menu represents the story structure spatially.
 
 ```text
 One radial direction = One Branch
-One item on that direction = One Viewpoint
+One circular item = One Viewpoint
+One label at the outer end = Branch title
 ```
 
-The menu can continue using the existing radial layout logic:
+Viewpoints in the same branch are positioned progressively farther from the
+centre:
 
 ```text
 angle = startAngle + branchIndex × angularStep
@@ -543,9 +670,21 @@ angle = startAngle + branchIndex × angularStep
 distance = initialRadius + viewpointIndex × depthSpacing
 ```
 
-This layout is visual only. It does not define the viewpoint's position inside the branch scene.
+Each viewpoint item may contain:
 
----
+- A circular thumbnail.
+- The viewpoint title.
+- A button linked to the branch and viewpoint IDs.
+
+The branch label is placed beyond the final viewpoint item on its radial
+direction.
+
+A semi-transparent dark `Image` may be placed behind the radial menu to improve
+thumbnail and label readability. Disable `Raycast Target` on that image unless
+it is intended to block interaction.
+
+The radial layout is visual only. It does not define the viewpoint position
+inside the branch scene.
 
 ## Button Behaviour
 
@@ -602,27 +741,44 @@ Only one instance should exist during the application.
 
 ## Bootstrap Scene
 
-A dedicated bootstrap scene is recommended.
+A dedicated bootstrap scene remains loaded throughout the experience.
+
+Recommended hierarchy:
 
 ```text
 Bootstrap.unity
 ├── PersistentStorySystem
 │   ├── StoryNavigationManager
-│   ├── XR Origin
+│   ├── StoryRigMover
+│   ├── XR Origin or Camera Rig
 │   ├── PersistentStoryUI
-│   └── EventSystem
-└── Initialisation
+│   │   ├── Canvas
+│   │   │   ├── BackgroundOverlay
+│   │   │   └── RadialMenu
+│   │   └── EventSystem
+│   └── ApplicationServices
+│
+└── Introduction
+    └── Media
+        ├── IntroAudio
+        ├── IntroTimeline
+        ├── IntroAnimator
+        └── IntroParticles
 ```
 
 The bootstrap scene should:
 
 1. Create the persistent systems.
-2. Load the selected `StoryDefinition`.
+2. Load or reference the selected `StoryDefinition`.
 3. Generate or bind the radial menu.
-4. Load the initial branch.
-5. Move the user to the initial viewpoint.
+4. Play the introduction media.
+5. Stop and reset the introduction when the first viewpoint navigation begins.
+6. Load the requested branch scene.
+7. Move the user to the requested viewpoint.
+8. Start the destination viewpoint media.
 
----
+Introduction media belongs to the bootstrap scene and should remain separate
+from branch-specific `StoryViewpointMediaController` instances.
 
 ## Creating a Story Definition
 
@@ -688,21 +844,6 @@ For each viewpoint:
 
 ---
 
-## Validation
-
-The toolkit should validate:
-
-- Every branch has a unique ID.
-- Every branch references a valid Unity scene.
-- Every viewpoint definition has a unique ID within its branch.
-- Every viewpoint definition has a matching `StoryViewpoint` in the branch scene.
-- Every scene contains no duplicated viewpoint IDs.
-- Every required scene is included in the active Build Profile.
-- The navigation manager can find an XR Origin or camera rig.
-- Only one persistent story system exists.
-
----
-
 ## Build Profile
 
 All branch scenes must be included in the active Unity Build Profile.
@@ -722,23 +863,26 @@ Add the bootstrap scene and every branch scene.
 StoryDefinition.cs
 StoryBranch.cs
 StoryViewpointDefinition.cs
+BranchSceneMetadata.cs
 StoryViewpoint.cs
+StoryViewpointRegistry.cs
+StoryViewpointMediaController.cs
+StoryNavigationRequest.cs
 StoryNavigationManager.cs
+StoryRigMover.cs
 StoryViewpointButton.cs
+StoryBranchLabel.cs
 StoryRadialMenuGenerator.cs
-PersistentStorySystem.cs
 ```
 
 Editor tools may include:
 
 ```text
-StoryDefinitionEditor.cs
+StoryBranchSceneGenerator.cs
+StorySceneGenerationUtility.cs
+StoryBuildProfileUtility.cs
 StoryRadialMenuGeneratorEditor.cs
-StoryViewpointEditor.cs
-StoryValidationWindow.cs
 ```
-
----
 
 ## Runtime Workflow
 
@@ -755,26 +899,37 @@ StoryDefinition is loaded
 Radial menu is generated or rebound
         │
         ▼
-Initial branch scene is loaded
+Introduction media starts
         │
         ▼
-Initial viewpoint is located
+User selects a viewpoint
         │
         ▼
-XR Origin or camera is moved
+Introduction media stops and resets
         │
         ▼
-User selects another menu item
+Destination branch scene is loaded if required
+        │
+        ▼
+Destination viewpoint is located
+        │
+        ▼
+Previous viewpoint exits and resets its media
+        │
+        ▼
+XR Origin or camera rig is moved
+        │
+        ▼
+Destination viewpoint enters
+and starts its media from the beginning
         │
         ├── Same branch:
-        │       Move to another viewpoint
+        │       Move without reloading the scene
         │
         └── Different branch:
-                Load branch scene
-                Then move to viewpoint
+                Load the destination branch
+                Then unload the previous branch
 ```
-
----
 
 ## Architecture Migration
 
@@ -799,67 +954,30 @@ Story
 
 ---
 
-## Current Limitations
-
-- The code migration from `StoryScene` to `StoryViewpointDefinition` is not yet complete.
-- One branch maps to one Unity scene.
-- Viewpoints are placed manually inside scenes.
-- Viewpoint IDs must be coordinated manually between assets and scenes.
-- No transition effects are defined.
-- No loading screen is included.
-- No built-in visited or completed state is defined.
-- No Addressables integration is defined.
-- XR teleportation behaviour may require adaptation to the active XR framework.
-
----
-
-## Planned Features
-
-- Automatic branch-scene creation.
-- Branch-scene templates.
-- Viewpoint placement tools.
-- Align viewpoint to Scene view.
-- Scene gizmos for viewpoint direction.
-- Automatic viewpoint validation.
-- Per-branch colours and icons.
-- Viewpoint thumbnails.
-- Visited-state indicators.
-- Narrative progress tracking.
-- Save and restore.
-- Loading screens.
-- Fade transitions.
-- Additive scene loading.
-- Addressables support.
-- Story graph visualisation.
-- Back navigation and history.
-- Analytics.
-- Alternative menu layouts.
-- Gaze, controller, hand and tangible interaction.
-
----
-
 ## Recommended Authoring Workflow
 
 ```text
 1. Create a StoryDefinition.
 2. Define the story metadata.
 3. Add one Branch per perspective or stakeholder.
-4. Create one Unity scene for each Branch.
-5. Assign each scene to its Branch.
-6. Add viewpoint metadata to each Branch.
-7. Open each Branch scene.
+4. Add viewpoint metadata to each Branch.
+5. Create or generate one Unity scene for each Branch.
+6. Assign each branch scene in the StoryDefinition.
+7. Open each branch scene.
 8. Create matching StoryViewpoint GameObjects.
 9. Position and rotate the viewpoints visually.
-10. Add all scenes to the active Build Profile.
-11. Configure the persistent story system.
-12. Generate or update the radial menu.
-13. Test navigation within the same Branch.
-14. Test navigation between Branches.
-15. Test XR Origin or camera placement.
-16. Create and test a standalone build.
+10. Add StoryViewpointMediaController where viewpoint media is required.
+11. Assign audio, Animators, Timelines, particles and active objects.
+12. Disable Play On Awake on controlled media.
+13. Configure the persistent bootstrap scene.
+14. Configure the introduction media.
+15. Configure and generate the radial menu.
+16. Add the bootstrap and branch scenes to the active Build Profile.
+17. Test navigation within the same Branch.
+18. Test navigation between Branches.
+19. Verify that media stops, resets and restarts on re-entry.
+20. Create and test a standalone build.
 ```
-
----
 
 ## Terminology
 
