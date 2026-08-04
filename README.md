@@ -931,27 +931,6 @@ and starts its media from the beginning
                 Then unload the previous branch
 ```
 
-## Architecture Migration
-
-The implementation is migrating from:
-
-```text
-Story
-└── Branch
-    └── StoryScene
-        └── One Unity scene per item
-```
-
-to:
-
-```text
-Story
-└── Branch
-    ├── One Unity scene
-    └── Viewpoints
-        └── Spatial positions inside that scene
-```
-
 ---
 
 ## Recommended Authoring Workflow
