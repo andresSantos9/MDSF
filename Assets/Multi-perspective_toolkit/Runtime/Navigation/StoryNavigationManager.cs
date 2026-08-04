@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
@@ -6,10 +7,9 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Coordinates navigation between story branches and viewpoints.
 ///
-/// A branch maps to one Unity scene. When the requested branch is not loaded,
-/// the manager loads its scene first. It then finds the scene's
-/// StoryViewpointRegistry and moves the configured rig to the requested
-/// StoryViewpoint.
+/// The bootstrap scene remains loaded. Branch scenes are loaded additively.
+/// When navigation changes to another branch, the previously active branch
+/// scene is unloaded after the destination scene has been loaded and validated.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class StoryNavigationManager : MonoBehaviour
@@ -26,19 +26,12 @@ public sealed class StoryNavigationManager : MonoBehaviour
     [Tooltip("Component responsible for positioning the camera or XR Origin.")]
     private StoryRigMover rigMover;
 
-    [Header("Scene Loading")]
+    [Header("Persistence")]
 
     [SerializeField]
     [Tooltip(
-        "When enabled, branch scenes are loaded with LoadSceneMode.Single. " +
-        "Disable this only when using a persistent bootstrap scene."
-    )]
-    private bool replaceCurrentScene = true;
-
-    [SerializeField]
-    [Tooltip(
-        "When enabled, the manager object survives scene changes. " +
-        "This is useful when branch scenes are loaded in Single mode."
+        "Keep this navigation system alive while branch scenes are loaded " +
+        "and unloaded."
     )]
     private bool persistAcrossScenes = true;
 
@@ -54,10 +47,13 @@ public sealed class StoryNavigationManager : MonoBehaviour
     private UnityEvent navigationFailed;
 
     private Coroutine navigationCoroutine;
+
     private string currentBranchId;
+    private string currentBranchScenePath;
 
     public StoryDefinition StoryDefinition => storyDefinition;
     public string CurrentBranchId => currentBranchId;
+    public string CurrentBranchScenePath => currentBranchScenePath;
     public bool IsNavigating => navigationCoroutine != null;
 
     private void Awake()
@@ -68,9 +64,6 @@ public sealed class StoryNavigationManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Starts navigation to a branch and viewpoint.
-    /// </summary>
     public void NavigateTo(
         string branchId,
         string viewpointId)
@@ -83,15 +76,16 @@ public sealed class StoryNavigationManager : MonoBehaviour
         );
     }
 
-    /// <summary>
-    /// Starts navigation using a structured request.
-    /// </summary>
     public void NavigateTo(StoryNavigationRequest request)
     {
         if (navigationCoroutine != null)
         {
-            StopCoroutine(navigationCoroutine);
-            navigationCoroutine = null;
+            Debug.LogWarning(
+                "A story navigation operation is already running.",
+                this
+            );
+
+            return;
         }
 
         navigationCoroutine =
@@ -107,32 +101,32 @@ public sealed class StoryNavigationManager : MonoBehaviour
 
         if (!ValidateRequest(
                 request,
-                out StoryBranch branch))
+                out StoryBranch destinationBranch))
         {
             FailNavigation();
             yield break;
         }
 
-        Scene branchScene =
-            FindLoadedScene(branch.ScenePath);
+        Scene destinationScene =
+            FindLoadedScene(destinationBranch.ScenePath);
 
-        if (!branchScene.IsValid() || !branchScene.isLoaded)
+        bool destinationWasAlreadyLoaded =
+            destinationScene.IsValid() &&
+            destinationScene.isLoaded;
+
+        if (!destinationWasAlreadyLoaded)
         {
-            LoadSceneMode loadMode = replaceCurrentScene
-                ? LoadSceneMode.Single
-                : LoadSceneMode.Additive;
-
             AsyncOperation loadOperation =
                 SceneManager.LoadSceneAsync(
-                    branch.ScenePath,
-                    loadMode
+                    destinationBranch.ScenePath,
+                    LoadSceneMode.Additive
                 );
 
             if (loadOperation == null)
             {
                 Debug.LogError(
                     $"Unity could not start loading branch scene " +
-                    $"'{branch.ScenePath}'.",
+                    $"'{destinationBranch.ScenePath}'.",
                     this
                 );
 
@@ -145,14 +139,18 @@ public sealed class StoryNavigationManager : MonoBehaviour
                 yield return null;
             }
 
-            branchScene =
-                FindLoadedScene(branch.ScenePath);
+            destinationScene =
+                FindLoadedScene(
+                    destinationBranch.ScenePath
+                );
         }
 
-        if (!branchScene.IsValid() || !branchScene.isLoaded)
+        if (!destinationScene.IsValid() ||
+            !destinationScene.isLoaded)
         {
             Debug.LogError(
-                $"Branch scene '{branch.ScenePath}' is not loaded.",
+                $"Branch scene '{destinationBranch.ScenePath}' " +
+                "is not loaded.",
                 this
             );
 
@@ -160,17 +158,22 @@ public sealed class StoryNavigationManager : MonoBehaviour
             yield break;
         }
 
-        SceneManager.SetActiveScene(branchScene);
-
         if (!StoryViewpointRegistry.TryFindInScene(
-                branchScene,
+                destinationScene,
                 out StoryViewpointRegistry registry))
         {
             Debug.LogError(
                 $"No StoryViewpointRegistry was found in scene " +
-                $"'{branchScene.name}'.",
+                $"'{destinationScene.name}'.",
                 this
             );
+
+            if (!destinationWasAlreadyLoaded)
+            {
+                yield return UnloadSceneSafely(
+                    destinationScene
+                );
+            }
 
             FailNavigation();
             yield break;
@@ -179,10 +182,18 @@ public sealed class StoryNavigationManager : MonoBehaviour
         if (!registry.Rebuild())
         {
             Debug.LogError(
-                $"The viewpoint registry in scene '{branchScene.name}' " +
-                "contains invalid or duplicated IDs.",
+                $"The viewpoint registry in scene " +
+                $"'{destinationScene.name}' contains invalid or " +
+                "duplicated IDs.",
                 registry
             );
+
+            if (!destinationWasAlreadyLoaded)
+            {
+                yield return UnloadSceneSafely(
+                    destinationScene
+                );
+            }
 
             FailNavigation();
             yield break;
@@ -194,9 +205,16 @@ public sealed class StoryNavigationManager : MonoBehaviour
         {
             Debug.LogError(
                 $"Viewpoint '{request.ViewpointId}' was not found in " +
-                $"branch scene '{branchScene.name}'.",
+                $"branch scene '{destinationScene.name}'.",
                 registry
             );
+
+            if (!destinationWasAlreadyLoaded)
+            {
+                yield return UnloadSceneSafely(
+                    destinationScene
+                );
+            }
 
             FailNavigation();
             yield break;
@@ -204,7 +222,8 @@ public sealed class StoryNavigationManager : MonoBehaviour
 
         if (rigMover == null)
         {
-            rigMover = FindFirstObjectByType<StoryRigMover>();
+            rigMover =
+                FindFirstObjectByType<StoryRigMover>();
         }
 
         if (rigMover == null ||
@@ -215,11 +234,50 @@ public sealed class StoryNavigationManager : MonoBehaviour
                 this
             );
 
+            if (!destinationWasAlreadyLoaded)
+            {
+                yield return UnloadSceneSafely(
+                    destinationScene
+                );
+            }
+
             FailNavigation();
             yield break;
         }
 
-        currentBranchId = branch.BranchId;
+        string previousBranchScenePath =
+            currentBranchScenePath;
+
+        currentBranchId =
+            destinationBranch.BranchId;
+
+        currentBranchScenePath =
+            destinationBranch.ScenePath;
+
+        SceneManager.SetActiveScene(
+            destinationScene
+        );
+
+        if (!string.IsNullOrWhiteSpace(
+                previousBranchScenePath) &&
+            !PathsMatch(
+                previousBranchScenePath,
+                currentBranchScenePath))
+        {
+            Scene previousScene =
+                FindLoadedScene(
+                    previousBranchScenePath
+                );
+
+            if (previousScene.IsValid() &&
+                previousScene.isLoaded)
+            {
+                yield return UnloadSceneSafely(
+                    previousScene
+                );
+            }
+        }
+
         navigationCoroutine = null;
         navigationCompleted?.Invoke();
     }
@@ -289,14 +347,89 @@ public sealed class StoryNavigationManager : MonoBehaviour
         return true;
     }
 
-    private static Scene FindLoadedScene(string scenePath)
+    private static IEnumerator UnloadSceneSafely(
+        Scene scene)
     {
-        string sceneName =
-            System.IO.Path.GetFileNameWithoutExtension(
-                scenePath
+        if (!scene.IsValid() ||
+            !scene.isLoaded)
+        {
+            yield break;
+        }
+
+        AsyncOperation unloadOperation =
+            SceneManager.UnloadSceneAsync(
+                scene
             );
 
-        return SceneManager.GetSceneByName(sceneName);
+        if (unloadOperation == null)
+        {
+            yield break;
+        }
+
+        while (!unloadOperation.isDone)
+        {
+            yield return null;
+        }
+    }
+
+    private static Scene FindLoadedScene(
+        string scenePath)
+    {
+        if (string.IsNullOrWhiteSpace(scenePath))
+        {
+            return default;
+        }
+
+        string normalizedRequestedPath =
+            NormalizePath(scenePath);
+
+        for (int sceneIndex = 0;
+             sceneIndex < SceneManager.sceneCount;
+             sceneIndex++)
+        {
+            Scene loadedScene =
+                SceneManager.GetSceneAt(sceneIndex);
+
+            if (!loadedScene.IsValid())
+            {
+                continue;
+            }
+
+            if (PathsMatch(
+                    loadedScene.path,
+                    normalizedRequestedPath))
+            {
+                return loadedScene;
+            }
+        }
+
+        string sceneName =
+            Path.GetFileNameWithoutExtension(
+                normalizedRequestedPath
+            );
+
+        return SceneManager.GetSceneByName(
+            sceneName
+        );
+    }
+
+    private static bool PathsMatch(
+        string firstPath,
+        string secondPath)
+    {
+        return string.Equals(
+            NormalizePath(firstPath),
+            NormalizePath(secondPath),
+            System.StringComparison.OrdinalIgnoreCase
+        );
+    }
+
+    private static string NormalizePath(
+        string path)
+    {
+        return string.IsNullOrWhiteSpace(path)
+            ? string.Empty
+            : path.Replace("\\", "/").Trim();
     }
 
     private void FailNavigation()

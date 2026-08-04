@@ -1,0 +1,111 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1cbee4c41f136d468c0c6d663c79860, type: 3}
+  m_Name: NZTDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::StoryDefinition
+  storyId: NTZ
+  storyTitle: Net Zero Transition
+  description: Net Zero Transition proof of concept using the multi-perspetive immersive
+    story telling toolkit
+  branches:
+  - branchId: exp
+    branchTitle: Experiential
+    description: A Monash teacher receive a notification to move her EV
+    sceneAsset: {fileID: 102900000, guid: f8cf65b15e9b0964596be8492ace02fc, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/exp.unity
+    viewpoints:
+    - viewpointId: exp-exo
+      displayTitle: Exocentric viewpoint
+      description: See the path the teacher need to follow to move her EV
+      thumbnail: {fileID: 21300000, guid: 48cf71c8af08ed44eaa89a21aee9cce6, type: 3}
+    - viewpointId: exp-ego
+      displayTitle: Egocentric viewpoint
+      description: Watch the scene of the teacher receiving the notification during
+        the class
+      thumbnail: {fileID: 21300000, guid: 083d9d3031e6d394593f30790fb5d9eb, type: 3}
+    - viewpointId: exp-emb
+      displayTitle: Embodied viewpoint
+      description: Experience the feeling of the teacher that needs to move her car
+        right now.
+      thumbnail: {fileID: 21300000, guid: 12f11abbfbc5f194abad49b729216013, type: 3}
+  - branchId: env
+    branchTitle: Evironmental
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 581fe77150dd15f4985b3d718f96da8d, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/env.unity
+    viewpoints:
+    - viewpointId: env-exo
+      displayTitle: Exocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: 9b5293dff11c3b747b69265b6955e6c2, type: 3}
+    - viewpointId: env-ego
+      displayTitle: Egocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: 1c56c6507c2cb024da4af0e5dbf95b4a, type: 3}
+    - viewpointId: env-emb
+      displayTitle: Embodied viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: da1519b360ced1b419d49c61e309c7f5, type: 3}
+  - branchId: mor
+    branchTitle: MoralEthical
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 41b868676cfec2047a4306df6e2426c4, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/mor.unity
+    viewpoints:
+    - viewpointId: mor-exo
+      displayTitle: Exocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: 0067ae5de591c5a409855f815a8b21b0, type: 3}
+    - viewpointId: mor-ego
+      displayTitle: Egocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: 83a002edf6a4be242a99a344949fdb49, type: 3}
+    - viewpointId: mor-emb
+      displayTitle: Embodied viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: b3f54004b98039043ace72f6cb516f70, type: 3}
+  - branchId: op
+    branchTitle: Operational
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 737f829c28bdf854d9697c56cfdf074b, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/op.unity
+    viewpoints:
+    - viewpointId: op-exo
+      displayTitle: Exocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: 12f11abbfbc5f194abad49b729216013, type: 3}
+    - viewpointId: op-ego
+      displayTitle: Egocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: e973b2e7f19a098418bc1d904bd068a6, type: 3}
+    - viewpointId: op-emb
+      displayTitle: Embodied viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: a3562fa9eb5a3a544a16ed822e002a95, type: 3}
+  - branchId: str
+    branchTitle: Strategic
+    description: 
+    sceneAsset: {fileID: 102900000, guid: 809f62e9d0ec53844b3dafb7fef45bd4, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/str.unity
+    viewpoints:
+    - viewpointId: str-exo
+      displayTitle: Exocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: 9b5293dff11c3b747b69265b6955e6c2, type: 3}
+    - viewpointId: str-ego
+      displayTitle: Egocentric viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: ccbc63ccd31f2484eba73af9f478c36e, type: 3}
+    - viewpointId: str-emb
+      displayTitle: Embodied viewpoint
+      description: 
+      thumbnail: {fileID: 21300000, guid: fd0b53c4a901c8140a7046c3db755dfa, type: 3}
