@@ -47,5 +47,26 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/str.unity
     guid: 809f62e9d0ec53844b3dafb7fef45bd4
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/SharedOrigin.unity
+    guid: 11b20e91ce1d26345bdd5d0f718d2ccf
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/exp.unity
+    guid: 389dacc1a1e700e488e4ed9be12df3ef
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/env.unity
+    guid: 5a8ae4f08301b45418518755b65dc32a
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/mor.unity
+    guid: 08c98f5a585fe234c8d9051cdc5e8772
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/op.unity
+    guid: b3ff06f0ec3717b46870feb12052dbb5
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/str.unity
+    guid: b1a5f2658b6b8e840bb23760526d7ad3
+  - enabled: 1
+    path: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/SharedOrigin.unity
+    guid: 363cc4ceef193e6469c7e5415b54a3b9
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

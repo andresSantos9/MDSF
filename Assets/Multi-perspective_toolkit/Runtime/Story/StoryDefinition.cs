@@ -36,6 +36,13 @@ public sealed class StoryDefinition : ScriptableObject
     [Tooltip("General description of the immersive story.")]
     private string description;
 
+    [Header("Shared Origin")]
+
+    [SerializeField]
+    [Tooltip("Common least-focalised narrative origin shared by all perspectives.")]
+    private StoryOriginDefinition sharedOrigin =
+        new StoryOriginDefinition();
+
     [Header("Story Structure")]
 
     [SerializeField]
@@ -51,6 +58,12 @@ public sealed class StoryDefinition : ScriptableObject
     public IReadOnlyList<StoryBranch> Branches => branches;
 
     public int BranchCount => branches != null ? branches.Count : 0;
+
+    /// <summary>
+    /// Shared least-focalised origin of the story.
+    /// </summary>
+    public StoryOriginDefinition SharedOrigin =>
+        sharedOrigin;
 
     /// <summary>
     /// Returns the total number of viewpoint definitions in the story.
@@ -180,12 +193,17 @@ public sealed class StoryDefinition : ScriptableObject
     /// </summary>
     public bool SynchronizeScenePaths()
     {
-        if (branches == null)
+        bool changed = false;
+
+        if (sharedOrigin != null)
         {
-            return false;
+            changed |= sharedOrigin.SynchronizeScenePath();
         }
 
-        bool changed = false;
+        if (branches == null)
+        {
+            return changed;
+        }
 
         foreach (StoryBranch branch in branches)
         {
@@ -195,8 +213,8 @@ public sealed class StoryDefinition : ScriptableObject
             }
         }
 
-        return changed;
-    }
+    return changed;
+}
 
 #endif
 }

@@ -8,25 +8,37 @@ using UnityEditor.SceneManagement;
 /// <summary>
 /// Generates a radial menu from a StoryDefinition asset.
 ///
+/// The shared story origin is represented by one central button.
+///
 /// Each story branch is represented as one radial direction.
 /// Each viewpoint inside a branch is represented as one button positioned
-/// progressively farther from the center.
+/// progressively farther from the shared origin.
 /// </summary>
 [DisallowMultipleComponent]
 [RequireComponent(typeof(RectTransform))]
 public sealed class StoryRadialMenuGenerator : MonoBehaviour
 {
-    private const string GeneratedRootName = "__GeneratedRadialMenu";
-    private const string UndoLabel = "Generate Story Radial Menu";
+    private const string GeneratedRootName =
+        "__GeneratedRadialMenu";
+
+    private const string SharedOriginObjectName =
+        "SharedOrigin";
+
+    private const string UndoLabel =
+        "Generate Story Radial Menu";
 
     [Header("Story")]
 
     [SerializeField]
-    [Tooltip("Story whose branches and viewpoints are represented.")]
+    [Tooltip(
+        "Story whose shared origin, branches and viewpoints are represented."
+    )]
     private StoryDefinition story;
 
     [SerializeField]
-    [Tooltip("Navigation manager used by generated viewpoint buttons.")]
+    [Tooltip(
+        "Navigation manager used by generated origin and viewpoint buttons."
+    )]
     private StoryNavigationManager navigationManager;
 
     [Header("References")]
@@ -45,11 +57,21 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
     )]
     private GameObject itemPrefab;
 
+    [SerializeField]
+    [Tooltip(
+        "Prefab instantiated at the center of the radial menu for the " +
+        "shared story origin. Its root must contain RectTransform and " +
+        "StoryOriginButton components."
+    )]
+    private GameObject originPrefab;
+
     [Header("Radial Layout")]
 
     [SerializeField]
     [Min(0f)]
-    [Tooltip("Distance between the center and the first viewpoint button.")]
+    [Tooltip(
+        "Distance between the shared origin and the first viewpoint button."
+    )]
     private float initialRadius = 100f;
 
     [SerializeField]
@@ -61,15 +83,21 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
     private float depthSpacing = 80f;
 
     [SerializeField]
-    [Tooltip("Angle of the first branch. 90 degrees points upwards.")]
+    [Tooltip(
+        "Angle of the first branch. 90 degrees points upwards."
+    )]
     private float startAngleDegrees = 90f;
 
     [SerializeField]
-    [Tooltip("Distributes branches clockwise.")]
+    [Tooltip(
+        "Distributes branches clockwise."
+    )]
     private bool clockwise = true;
 
     [SerializeField]
-    [Tooltip("Rotates every button according to its branch direction.")]
+    [Tooltip(
+        "Rotates every viewpoint button according to its branch direction."
+    )]
     private bool rotateItemsWithBranch;
 
     [Header("Branch Labels")]
@@ -105,7 +133,8 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
     )]
     private bool generateOnStart;
 
-    public StoryDefinition Story => story;
+    public StoryDefinition Story =>
+        story;
 
     public int BranchCount =>
         story != null
@@ -130,54 +159,49 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
         BindGeneratedButtons();
     }
 
-    /// <summary>
-    /// Removes the previous generated hierarchy and creates the radial menu.
-    /// </summary>
     [ContextMenu("Generate Story Radial Menu")]
     public void Generate()
     {
-        if (!ValidateConfiguration(out RectTransform root))
+        if (!ValidateConfiguration(
+                out RectTransform root))
         {
             return;
         }
 
         ResolveNavigationManager();
 
-        int undoGroup = BeginUndoGroup();
+        int undoGroup =
+            BeginUndoGroup();
 
         ClearGenerated();
 
-        RectTransform generatedRoot = CreateRectTransform(
-            GeneratedRootName,
-            root
+        RectTransform generatedRoot =
+            CreateRectTransform(
+                GeneratedRootName,
+                root
+            );
+
+        CreateOriginButton(
+            generatedRoot
         );
 
-        float angularStep = 360f / story.BranchCount;
-        float directionSign = clockwise ? -1f : 1f;
+        float angularStep =
+            360f / story.BranchCount;
+
+        float directionSign =
+            clockwise
+                ? -1f
+                : 1f;
 
         for (
             int branchIndex = 0;
             branchIndex < story.BranchCount;
             branchIndex++)
         {
-            StoryBranch branch = story.GetBranch(branchIndex);
-
-            RectTransform branchRoot = CreateRectTransform(
-                GetBranchObjectName(branchIndex),
-                generatedRoot
-            );
-
-            float angleDegrees =
-                startAngleDegrees +
-                directionSign * angularStep * branchIndex;
-
-            float angleRadians =
-                angleDegrees * Mathf.Deg2Rad;
-
-            Vector2 radialDirection = new Vector2(
-                Mathf.Cos(angleRadians),
-                Mathf.Sin(angleRadians)
-            );
+            StoryBranch branch =
+                story.GetBranch(
+                    branchIndex
+                );
 
             if (branch == null)
             {
@@ -189,19 +213,48 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 continue;
             }
 
+            RectTransform branchRoot =
+                CreateRectTransform(
+                    GetBranchObjectName(
+                        branchIndex
+                    ),
+                    generatedRoot
+                );
+
+            float angleDegrees =
+                startAngleDegrees +
+                directionSign *
+                angularStep *
+                branchIndex;
+
+            float angleRadians =
+                angleDegrees *
+                Mathf.Deg2Rad;
+
+            Vector2 radialDirection =
+                new Vector2(
+                    Mathf.Cos(
+                        angleRadians
+                    ),
+                    Mathf.Sin(
+                        angleRadians
+                    )
+                );
+
             for (
                 int viewpointIndex = 0;
                 viewpointIndex < branch.ViewpointCount;
                 viewpointIndex++)
             {
                 StoryViewpointDefinition viewpoint =
-                    branch.GetViewpoint(viewpointIndex);
+                    branch.GetViewpoint(
+                        viewpointIndex
+                    );
 
                 CreateViewpointButton(
                     branchRoot,
                     radialDirection,
                     angleDegrees,
-                    branchIndex,
                     viewpointIndex,
                     branch,
                     viewpoint
@@ -216,7 +269,9 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             );
         }
 
-        EndUndoGroup(undoGroup);
+        EndUndoGroup(
+            undoGroup
+        );
 
 #if UNITY_EDITOR
         if (!Application.isPlaying)
@@ -224,13 +279,17 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             EditorSceneManager.MarkSceneDirty(
                 gameObject.scene
             );
+
+            /*
+             * Keep the Inspector attached to a stable object after
+             * regenerating the menu.
+             */
+            Selection.activeGameObject =
+                gameObject;
         }
 #endif
     }
 
-    /// <summary>
-    /// Reconnects buttons generated in Edit Mode with runtime story data.
-    /// </summary>
     [ContextMenu("Bind Generated Story Buttons")]
     public void BindGeneratedButtons()
     {
@@ -247,7 +306,8 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
 
         ResolveNavigationManager();
 
-        RectTransform root = GetContentRoot();
+        RectTransform root =
+            GetContentRoot();
 
         if (root == null)
         {
@@ -261,12 +321,18 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
         }
 
         Transform generatedRoot =
-            root.Find(GeneratedRootName);
+            root.Find(
+                GeneratedRootName
+            );
 
         if (generatedRoot == null)
         {
             return;
         }
+
+        BindOriginButton(
+            generatedRoot
+        );
 
         for (
             int branchIndex = 0;
@@ -274,16 +340,21 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             branchIndex++)
         {
             StoryBranch branch =
-                story.GetBranch(branchIndex);
+                story.GetBranch(
+                    branchIndex
+                );
 
             if (branch == null)
             {
                 continue;
             }
 
-            Transform branchRoot = generatedRoot.Find(
-                GetBranchObjectName(branchIndex)
-            );
+            Transform branchRoot =
+                generatedRoot.Find(
+                    GetBranchObjectName(
+                        branchIndex
+                    )
+                );
 
             if (branchRoot == null)
             {
@@ -302,16 +373,21 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 viewpointIndex++)
             {
                 StoryViewpointDefinition viewpoint =
-                    branch.GetViewpoint(viewpointIndex);
+                    branch.GetViewpoint(
+                        viewpointIndex
+                    );
 
-                Transform viewpointObject = branchRoot.Find(
-                    GetViewpointObjectName(viewpointIndex)
-                );
+                Transform viewpointObject =
+                    branchRoot.Find(
+                        GetViewpointObjectName(
+                            viewpointIndex
+                        )
+                    );
 
                 if (viewpointObject == null)
                 {
                     Debug.LogWarning(
-                        $"Generated viewpoint button " +
+                        "Generated viewpoint button " +
                         $"{branchIndex}:{viewpointIndex} was not found. " +
                         "Regenerate the radial menu.",
                         this
@@ -321,7 +397,8 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 }
 
                 StoryViewpointButton viewpointButton =
-                    viewpointObject.GetComponent<StoryViewpointButton>();
+                    viewpointObject
+                        .GetComponent<StoryViewpointButton>();
 
                 if (viewpointButton == null)
                 {
@@ -341,30 +418,32 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 );
             }
 
-            Transform branchLabelObject = branchRoot.Find(
-                GetBranchLabelObjectName()
-            );
+            Transform branchLabelObject =
+                branchRoot.Find(
+                    GetBranchLabelObjectName()
+                );
 
             if (branchLabelObject != null)
             {
                 StoryBranchLabel branchLabel =
-                    branchLabelObject.GetComponent<StoryBranchLabel>();
+                    branchLabelObject
+                        .GetComponent<StoryBranchLabel>();
 
                 if (branchLabel != null)
                 {
-                    branchLabel.Initialize(branch);
+                    branchLabel.Initialize(
+                        branch
+                    );
                 }
             }
         }
     }
 
-    /// <summary>
-    /// Removes the hierarchy previously created by this generator.
-    /// </summary>
     [ContextMenu("Clear Generated Story Menu")]
     public void ClearGenerated()
     {
-        RectTransform root = GetContentRoot();
+        RectTransform root =
+            GetContentRoot();
 
         if (root == null)
         {
@@ -372,7 +451,9 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
         }
 
         Transform generatedRoot =
-            root.Find(GeneratedRootName);
+            root.Find(
+                GeneratedRootName
+            );
 
         if (generatedRoot == null)
         {
@@ -382,6 +463,28 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
+            /*
+             * If the Inspector is currently displaying an object that
+             * belongs to the generated hierarchy, move the selection
+             * back to this stable generator object before destroying it.
+             */
+            GameObject selectedObject =
+                Selection.activeGameObject;
+
+            if (selectedObject != null)
+            {
+                Transform selectedTransform =
+                    selectedObject.transform;
+
+                if (selectedTransform == generatedRoot ||
+                    selectedTransform.IsChildOf(
+                        generatedRoot))
+                {
+                    Selection.activeGameObject =
+                        gameObject;
+                }
+            }
+
             Undo.DestroyObjectImmediate(
                 generatedRoot.gameObject
             );
@@ -395,24 +498,188 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
 #endif
 
         generatedRoot.name =
-            GeneratedRootName + "_PendingDestroy";
+            GeneratedRootName +
+            "_PendingDestroy";
 
-        generatedRoot.gameObject.SetActive(false);
+        generatedRoot.gameObject.SetActive(
+            false
+        );
 
-        Destroy(generatedRoot.gameObject);
+        Destroy(
+            generatedRoot.gameObject
+        );
+    }
+
+    private void CreateOriginButton(
+        RectTransform generatedRoot)
+    {
+        if (story.SharedOrigin == null)
+        {
+            Debug.LogError(
+                $"Story '{story.name}' has no SharedOrigin definition.",
+                story
+            );
+
+            return;
+        }
+
+        GameObject instance =
+            InstantiateGeneratedPrefab(
+                originPrefab,
+                generatedRoot,
+                "shared-origin button"
+            );
+
+        if (instance == null)
+        {
+            return;
+        }
+
+        RectTransform originRect =
+            instance.transform as RectTransform;
+
+        if (originRect == null)
+        {
+            Debug.LogError(
+                $"The prefab '{originPrefab.name}' does not have a " +
+                $"{nameof(RectTransform)} on its root object.",
+                instance
+            );
+
+            DestroyGeneratedObject(
+                instance
+            );
+
+            return;
+        }
+
+        StoryOriginButton originButton =
+            instance.GetComponent<StoryOriginButton>();
+
+        if (originButton == null)
+        {
+            Debug.LogError(
+                $"The prefab '{originPrefab.name}' requires a " +
+                $"{nameof(StoryOriginButton)} component on its root.",
+                instance
+            );
+
+            DestroyGeneratedObject(
+                instance
+            );
+
+            return;
+        }
+
+        instance.name =
+            SharedOriginObjectName;
+
+        originRect.anchorMin =
+            new Vector2(
+                0.5f,
+                0.5f
+            );
+
+        originRect.anchorMax =
+            new Vector2(
+                0.5f,
+                0.5f
+            );
+
+        originRect.pivot =
+            new Vector2(
+                0.5f,
+                0.5f
+            );
+
+        originRect.anchoredPosition =
+            Vector2.zero;
+
+        originRect.localRotation =
+            Quaternion.identity;
+
+        originRect.localScale =
+            Vector3.one;
+
+        originButton.Initialize(
+            navigationManager,
+            story.SharedOrigin
+        );
+
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            EditorUtility.SetDirty(
+                originButton
+            );
+
+            EditorUtility.SetDirty(
+                instance
+            );
+        }
+#endif
+    }
+
+    private void BindOriginButton(
+        Transform generatedRoot)
+    {
+        if (generatedRoot == null ||
+            story.SharedOrigin == null)
+        {
+            return;
+        }
+
+        Transform originObject =
+            generatedRoot.Find(
+                SharedOriginObjectName
+            );
+
+        if (originObject == null)
+        {
+            Debug.LogWarning(
+                "The generated Shared Origin button was not found. " +
+                "Regenerate the radial menu.",
+                this
+            );
+
+            return;
+        }
+
+        StoryOriginButton originButton =
+            originObject
+                .GetComponent<StoryOriginButton>();
+
+        if (originButton == null)
+        {
+            Debug.LogError(
+                $"'{originObject.name}' requires a " +
+                $"{nameof(StoryOriginButton)} component.",
+                originObject
+            );
+
+            return;
+        }
+
+        originButton.Initialize(
+            navigationManager,
+            story.SharedOrigin
+        );
     }
 
     private void CreateViewpointButton(
         RectTransform branchRoot,
         Vector2 radialDirection,
         float branchAngleDegrees,
-        int branchIndex,
         int viewpointIndex,
         StoryBranch branch,
         StoryViewpointDefinition viewpoint)
     {
         GameObject instance =
-            InstantiateItem(branchRoot);
+            InstantiateGeneratedPrefab(
+                itemPrefab,
+                branchRoot,
+                "viewpoint button"
+            );
 
         if (instance == null)
         {
@@ -430,7 +697,10 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 instance
             );
 
-            DestroyGeneratedObject(instance);
+            DestroyGeneratedObject(
+                instance
+            );
+
             return;
         }
 
@@ -445,36 +715,56 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 instance
             );
 
-            DestroyGeneratedObject(instance);
+            DestroyGeneratedObject(
+                instance
+            );
+
             return;
         }
 
         float distance =
             initialRadius +
-            viewpointIndex * depthSpacing;
+            viewpointIndex *
+            depthSpacing;
 
         instance.name =
-            GetViewpointObjectName(viewpointIndex);
+            GetViewpointObjectName(
+                viewpointIndex
+            );
 
         itemRect.anchorMin =
-            new Vector2(0.5f, 0.5f);
+            new Vector2(
+                0.5f,
+                0.5f
+            );
 
         itemRect.anchorMax =
-            new Vector2(0.5f, 0.5f);
+            new Vector2(
+                0.5f,
+                0.5f
+            );
+
+        itemRect.pivot =
+            new Vector2(
+                0.5f,
+                0.5f
+            );
 
         itemRect.anchoredPosition =
-            radialDirection * distance;
+            radialDirection *
+            distance;
 
         itemRect.localScale =
             Vector3.one;
 
-        itemRect.localRotation = rotateItemsWithBranch
-            ? Quaternion.Euler(
-                0f,
-                0f,
-                branchAngleDegrees - 90f
-            )
-            : Quaternion.identity;
+        itemRect.localRotation =
+            rotateItemsWithBranch
+                ? Quaternion.Euler(
+                    0f,
+                    0f,
+                    branchAngleDegrees - 90f
+                )
+                : Quaternion.identity;
 
         viewpointButton.Initialize(
             navigationManager,
@@ -485,8 +775,13 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
-            EditorUtility.SetDirty(viewpointButton);
-            EditorUtility.SetDirty(instance);
+            EditorUtility.SetDirty(
+                viewpointButton
+            );
+
+            EditorUtility.SetDirty(
+                instance
+            );
         }
 #endif
     }
@@ -497,16 +792,18 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
         float branchAngleDegrees,
         StoryBranch branch)
     {
-        if (branchLabelPrefab == null || branch == null)
+        if (branchLabelPrefab == null ||
+            branch == null)
         {
             return;
         }
 
-        GameObject instance = InstantiateGeneratedPrefab(
-            branchLabelPrefab,
-            branchRoot,
-            "branch label"
-        );
+        GameObject instance =
+            InstantiateGeneratedPrefab(
+                branchLabelPrefab,
+                branchRoot,
+                "branch label"
+            );
 
         if (instance == null)
         {
@@ -524,7 +821,10 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 instance
             );
 
-            DestroyGeneratedObject(instance);
+            DestroyGeneratedObject(
+                instance
+            );
+
             return;
         }
 
@@ -539,38 +839,70 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
                 instance
             );
 
-            DestroyGeneratedObject(instance);
+            DestroyGeneratedObject(
+                instance
+            );
+
             return;
         }
 
         float labelDistance =
             initialRadius +
-            branch.ViewpointCount * depthSpacing +
+            branch.ViewpointCount *
+            depthSpacing +
             branchLabelOffset;
 
-        instance.name = GetBranchLabelObjectName();
+        instance.name =
+            GetBranchLabelObjectName();
 
-        labelRect.anchorMin = new Vector2(0.5f, 0.5f);
-        labelRect.anchorMax = new Vector2(0.5f, 0.5f);
-        labelRect.pivot = new Vector2(0.5f, 0.5f);
-        labelRect.anchoredPosition =
-            radialDirection * labelDistance;
-        labelRect.localScale = Vector3.one;
-        labelRect.localRotation = keepBranchLabelsHorizontal
-            ? Quaternion.identity
-            : Quaternion.Euler(
-                0f,
-                0f,
-                branchAngleDegrees - 90f
+        labelRect.anchorMin =
+            new Vector2(
+                0.5f,
+                0.5f
             );
 
-        branchLabel.Initialize(branch);
+        labelRect.anchorMax =
+            new Vector2(
+                0.5f,
+                0.5f
+            );
+
+        labelRect.pivot =
+            new Vector2(
+                0.5f,
+                0.5f
+            );
+
+        labelRect.anchoredPosition =
+            radialDirection *
+            labelDistance;
+
+        labelRect.localScale =
+            Vector3.one;
+
+        labelRect.localRotation =
+            keepBranchLabelsHorizontal
+                ? Quaternion.identity
+                : Quaternion.Euler(
+                    0f,
+                    0f,
+                    branchAngleDegrees - 90f
+                );
+
+        branchLabel.Initialize(
+            branch
+        );
 
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
-            EditorUtility.SetDirty(branchLabel);
-            EditorUtility.SetDirty(instance);
+            EditorUtility.SetDirty(
+                branchLabel
+            );
+
+            EditorUtility.SetDirty(
+                instance
+            );
         }
 #endif
     }
@@ -578,7 +910,8 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
     private bool ValidateConfiguration(
         out RectTransform root)
     {
-        root = GetContentRoot();
+        root =
+            GetContentRoot();
 
         if (root == null)
         {
@@ -602,6 +935,16 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             return false;
         }
 
+        if (story.SharedOrigin == null)
+        {
+            Debug.LogError(
+                $"Story '{story.name}' does not contain a Shared Origin.",
+                story
+            );
+
+            return false;
+        }
+
         if (story.BranchCount == 0)
         {
             Debug.LogError(
@@ -612,11 +955,44 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             return false;
         }
 
+        if (originPrefab == null)
+        {
+            Debug.LogError(
+                $"{nameof(StoryRadialMenuGenerator)} requires an " +
+                "origin prefab.",
+                this
+            );
+
+            return false;
+        }
+
+        if (originPrefab.GetComponent<RectTransform>() == null)
+        {
+            Debug.LogError(
+                $"The origin prefab '{originPrefab.name}' requires a " +
+                $"{nameof(RectTransform)} on its root.",
+                originPrefab
+            );
+
+            return false;
+        }
+
+        if (originPrefab.GetComponent<StoryOriginButton>() == null)
+        {
+            Debug.LogError(
+                $"The origin prefab '{originPrefab.name}' requires a " +
+                $"{nameof(StoryOriginButton)} component on its root.",
+                originPrefab
+            );
+
+            return false;
+        }
+
         if (itemPrefab == null)
         {
             Debug.LogError(
-                $"{nameof(StoryRadialMenuGenerator)} requires " +
-                "an item prefab.",
+                $"{nameof(StoryRadialMenuGenerator)} requires an " +
+                "item prefab.",
                 this
             );
 
@@ -684,16 +1060,6 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             FindFirstObjectByType<StoryNavigationManager>();
     }
 
-    private GameObject InstantiateItem(
-        RectTransform parent)
-    {
-        return InstantiateGeneratedPrefab(
-            itemPrefab,
-            parent,
-            "viewpoint button"
-        );
-    }
-
     private GameObject InstantiateGeneratedPrefab(
         GameObject prefab,
         RectTransform parent,
@@ -709,16 +1075,21 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
-            if (PrefabUtility.IsPartOfPrefabAsset(prefab))
+            if (PrefabUtility.IsPartOfPrefabAsset(
+                    prefab))
             {
-                instance = PrefabUtility.InstantiatePrefab(
-                    prefab,
-                    gameObject.scene
-                ) as GameObject;
+                instance =
+                    PrefabUtility.InstantiatePrefab(
+                        prefab,
+                        gameObject.scene
+                    ) as GameObject;
             }
             else
             {
-                instance = Instantiate(prefab);
+                instance =
+                    Instantiate(
+                        prefab
+                    );
             }
 
             if (instance == null)
@@ -757,12 +1128,14 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
         string objectName,
         RectTransform parent)
     {
-        GameObject newObject = new GameObject(
-            objectName,
-            typeof(RectTransform)
-        );
+        GameObject newObject =
+            new GameObject(
+                objectName,
+                typeof(RectTransform)
+            );
 
-        newObject.layer = gameObject.layer;
+        newObject.layer =
+            gameObject.layer;
 
         RectTransform rectTransform =
             newObject.GetComponent<RectTransform>();
@@ -790,7 +1163,9 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             );
         }
 
-        ConfigureCenteredRect(rectTransform);
+        ConfigureCenteredRect(
+            rectTransform
+        );
 
         return rectTransform;
     }
@@ -799,13 +1174,22 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
         RectTransform rectTransform)
     {
         rectTransform.anchorMin =
-            new Vector2(0.5f, 0.5f);
+            new Vector2(
+                0.5f,
+                0.5f
+            );
 
         rectTransform.anchorMax =
-            new Vector2(0.5f, 0.5f);
+            new Vector2(
+                0.5f,
+                0.5f
+            );
 
         rectTransform.pivot =
-            new Vector2(0.5f, 0.5f);
+            new Vector2(
+                0.5f,
+                0.5f
+            );
 
         rectTransform.anchoredPosition =
             Vector2.zero;
@@ -893,11 +1277,16 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
-            Undo.DestroyObjectImmediate(target);
+            Undo.DestroyObjectImmediate(
+                target
+            );
+
             return;
         }
 #endif
 
-        Object.Destroy(target);
+        Object.Destroy(
+            target
+        );
     }
 }

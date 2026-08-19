@@ -16,6 +16,12 @@ MonoBehaviour:
   storyTitle: Net Zero Transition
   description: Net Zero Transition proof of concept using the multi-perspetive immersive
     story telling toolkit
+  sharedOrigin:
+    title: Shared Origin
+    description: 
+    thumbnail: {fileID: 21300000, guid: e208dc91d5cbeab498df4c3c9739f793, type: 3}
+    sceneAsset: {fileID: 102900000, guid: 363cc4ceef193e6469c7e5415b54a3b9, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/NZT/Scenes/Scene Branches/SharedOrigin.unity
   branches:
   - branchId: exp
     branchTitle: Experiential
