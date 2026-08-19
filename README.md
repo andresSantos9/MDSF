@@ -2,7 +2,7 @@
 
 A reusable Unity toolkit for authoring immersive stories that present the same topic through multiple stakeholder or thematic perspectives.
 
-The toolkit organises a story into **branches**. Each branch represents one perspective and is associated with one Unity scene. Inside that scene, **viewpoints** define the spatial positions from which the user can observe or experience that perspective.
+The toolkit organises a story around a single **Shared Origin** and several **branches**. The Shared Origin represents the common, least-focalised narrative position and has its own Unity scene. Each branch represents one perspective and is associated with one Unity scene. Inside that scene, **viewpoints** define the spatial positions from which the user can observe or experience that perspective.
 
 ---
 
@@ -11,16 +11,17 @@ The toolkit organises a story into **branches**. Each branch represents one pers
 The current toolkit includes:
 
 - Story data defined with a `StoryDefinition` ScriptableObject.
+- One shared-origin Unity scene per story.
 - One Unity scene per story branch.
 - Spatial viewpoints identified by stable IDs.
-- Additive loading and unloading of branch scenes.
-- Camera or XR Origin movement between viewpoints.
-- A generated radial navigation menu.
+- Additive loading and unloading of the shared-origin and branch scenes.
+- Camera or XR Origin movement between the Shared Origin and viewpoints.
+- A generated radial navigation menu with the Shared Origin at its centre.
 - One branch label at the outer end of each radial direction.
-- Optional viewpoint thumbnails and titles.
-- Viewpoint-specific media playback.
-- Complete media stop, reset and restart when leaving and re-entering a viewpoint.
-- A persistent bootstrap scene containing global systems and introduction content.
+- Optional Shared Origin and viewpoint thumbnails and titles.
+- Shared-origin and viewpoint-specific media playback.
+- Complete media stop, reset and restart when leaving and re-entering narrative states.
+- A persistent runtime system containing global navigation, XR and UI infrastructure.
 
 ---
 
@@ -73,6 +74,9 @@ Each perspective is represented as a branch with its own scene and spatial viewp
 ```text
 Story
 │
+├── Shared Origin
+│   └── Unity Scene
+│
 ├── Branch: Perspective A
 │   ├── Unity Scene
 │   └── Viewpoints
@@ -94,11 +98,15 @@ Story
         └── Viewpoint C3
 ```
 
-The main navigation unit is:
+The Shared Origin is the common least-focalised narrative state. Perspectival deepening begins from this shared position and continues outward through the viewpoints of each branch.
+
+The main perspectival navigation unit is:
 
 ```text
 Branch + Viewpoint
 ```
+
+The Shared Origin is a separate narrative state and does not belong to any branch.
 
 It is not:
 
@@ -109,7 +117,8 @@ Button = Unity Scene
 Instead:
 
 ```text
-Button = Viewpoint inside a Branch scene
+Central button = Shared Origin
+Branch button = Viewpoint inside a Branch scene
 ```
 
 ---
@@ -125,6 +134,7 @@ It includes:
 - A stable story identifier.
 - A title.
 - A description.
+- One Shared Origin.
 - A collection of branches.
 
 Example:
@@ -135,6 +145,26 @@ Story Title: Urban Surveillance
 Description: A multiperspective story about the deployment and social
              implications of surveillance technologies in public space.
 ```
+
+### Shared Origin
+
+The `Shared Origin` represents the common, least-focalised narrative position from which the different perspectives emerge.
+
+It belongs to no individual stakeholder or branch.
+
+Each story contains exactly one Shared Origin with:
+
+- A title.
+- A description.
+- An optional thumbnail.
+- A Unity scene reference.
+- A runtime-safe scene path.
+
+The Shared Origin scene contains a `StoryOriginAnchor` that defines the position and rotation used when the XR Origin or camera rig navigates back to the common narrative state.
+
+Optional shared-origin media can be controlled with a `StoryOriginMediaController`.
+
+The Shared Origin is represented at the geometric centre of the radial menu.
 
 ### Branch
 
@@ -206,16 +236,19 @@ The toolkit separates narrative metadata from spatial scene authoring.
 
 ```text
 StoryDefinition
-    Defines narrative structure and references.
+    Defines narrative structure, Shared Origin and branch references.
+
+Shared Origin Scene
+    Contains the common least-focalised narrative state.
 
 Unity Branch Scene
     Contains the environment and spatial viewpoints.
 
 StoryNavigationManager
-    Loads scenes and activates viewpoints.
+    Loads narrative scenes and activates the Shared Origin or viewpoints.
 
 Story Radial Menu
-    Presents branches and viewpoints to the user.
+    Presents the Shared Origin, branches and viewpoints to the user.
 ```
 
 This separation avoids storing scene-specific coordinates inside a reusable data asset.
@@ -233,6 +266,11 @@ StoryDefinition
 ├── Story ID
 ├── Story Title
 ├── Description
+├── Shared Origin
+│   ├── Title
+│   ├── Description
+│   ├── Thumbnail
+│   └── Unity Scene reference
 └── Branches
     ├── Branch ID
     ├── Branch Title
@@ -491,9 +529,9 @@ Recommended structure:
 Assets
 └── Multi-perspective_toolkit
     ├── Scenes
-    │   ├── Bootstrap.unity
     │   └── Stories
     │       └── UrbanSurveillance
+    │           ├── SharedOrigin.unity
     │           ├── Citizens.unity
     │           ├── LocalGovernment.unity
     │           └── TechnologyProvider.unity
@@ -515,7 +553,24 @@ Assets
 
 ---
 
-## Branch Scene Generation
+## Story Scene Generation
+
+The Shared Origin scene and branch scenes can be generated from the selected story definition using the story scene generator.
+
+The Shared Origin scene uses a dedicated hierarchy:
+
+```text
+SharedOrigin
+├── Environment
+├── StoryContent
+├── Lighting
+├── Audio
+└── OriginAnchor
+    └── StoryOriginAnchor
+```
+
+Branch scenes keep their existing viewpoint-oriented hierarchy.
+
 
 Branch scenes can be generated from the selected story definition using:
 
@@ -568,17 +623,28 @@ Persistent Story Menu
 
 ## Navigation Model
 
-Each radial-menu button identifies:
+The radial menu exposes two navigation targets:
+
+```text
+Shared Origin
+```
+
+or:
 
 ```text
 Branch ID
 Viewpoint ID
 ```
 
-The runtime navigation flow is:
+The Shared Origin button calls `NavigateToOrigin()`. Viewpoint buttons request navigation using their branch and viewpoint identifiers.
+
+The runtime navigation flow from the Shared Origin to a viewpoint is:
 
 ```text
 User selects a viewpoint button
+              │
+              ▼
+Exit and reset Shared Origin media
               │
               ▼
 Validate branch and viewpoint IDs
@@ -656,10 +722,13 @@ XR Origin
 The radial menu represents the story structure spatially.
 
 ```text
+Centre = Shared Origin
 One radial direction = One Branch
 One circular item = One Viewpoint
 One label at the outer end = Branch title
 ```
+
+The Shared Origin occupies distance zero. Viewpoints are positioned progressively farther from the centre as focalisation deepens within a perspective.
 
 Viewpoints in the same branch are positioned progressively farther from the
 centre:
@@ -669,6 +738,12 @@ angle = startAngle + branchIndex × angularStep
 
 distance = initialRadius + viewpointIndex × depthSpacing
 ```
+
+The Shared Origin item may contain:
+
+- A thumbnail.
+- The Shared Origin title.
+- A button linked to `NavigateToOrigin()`.
 
 Each viewpoint item may contain:
 
@@ -739,14 +814,16 @@ Only one instance should exist during the application.
 
 ---
 
-## Bootstrap Scene
+## Shared Origin Scene
 
-A dedicated bootstrap scene remains loaded throughout the experience.
+The experience starts directly in the Shared Origin scene.
+
+The scene contains both the common narrative state and a persistent root for global runtime systems.
 
 Recommended hierarchy:
 
 ```text
-Bootstrap.unity
+SharedOrigin.unity
 ├── PersistentStorySystem
 │   ├── StoryNavigationManager
 │   ├── StoryRigMover
@@ -758,27 +835,23 @@ Bootstrap.unity
 │   │   └── EventSystem
 │   └── ApplicationServices
 │
-└── Introduction
-    └── Media
-        ├── IntroAudio
-        ├── IntroTimeline
-        ├── IntroAnimator
-        └── IntroParticles
+└── SharedOrigin
+    ├── Environment
+    ├── StoryContent
+    ├── Lighting
+    ├── Audio
+    ├── OriginAnchor
+    │   └── StoryOriginAnchor
+    └── OriginMedia
+        ├── StoryOriginMediaController
+        └── StoryViewpointMediaController
 ```
 
-The bootstrap scene should:
+`PersistentStorySystem` is moved to `DontDestroyOnLoad` so global XR, navigation and UI infrastructure survives when the Shared Origin scene is unloaded.
 
-1. Create the persistent systems.
-2. Load or reference the selected `StoryDefinition`.
-3. Generate or bind the radial menu.
-4. Play the introduction media.
-5. Stop and reset the introduction when the first viewpoint navigation begins.
-6. Load the requested branch scene.
-7. Move the user to the requested viewpoint.
-8. Start the destination viewpoint media.
+The Shared Origin narrative content remains scene-local and is unloaded when the user enters a branch.
 
-Introduction media belongs to the bootstrap scene and should remain separate
-from branch-specific `StoryViewpointMediaController` instances.
+When returning to the Shared Origin, the navigation manager loads its scene additively, resolves the `StoryOriginAnchor`, moves the XR Origin or camera rig, activates the optional origin media and unloads the previous branch scene.
 
 ## Creating a Story Definition
 
@@ -853,7 +926,7 @@ File
 > Build Profiles
 ```
 
-Add the bootstrap scene and every branch scene.
+Add the Shared Origin scene and every branch scene.
 
 ---
 
@@ -861,18 +934,23 @@ Add the bootstrap scene and every branch scene.
 
 ```text
 StoryDefinition.cs
+StoryOriginDefinition.cs
 StoryBranch.cs
 StoryViewpointDefinition.cs
 BranchSceneMetadata.cs
+StoryOriginAnchor.cs
 StoryViewpoint.cs
 StoryViewpointRegistry.cs
 StoryViewpointMediaController.cs
+StoryOriginMediaController.cs
 StoryNavigationRequest.cs
 StoryNavigationManager.cs
 StoryRigMover.cs
+StoryOriginButton.cs
 StoryViewpointButton.cs
 StoryBranchLabel.cs
 StoryRadialMenuGenerator.cs
+PersistentStorySystem.cs
 ```
 
 Editor tools may include:
@@ -890,22 +968,32 @@ StoryRadialMenuGeneratorEditor.cs
 Application starts
         │
         ▼
-Bootstrap scene initialises persistent systems
+Shared Origin scene initialises
         │
         ▼
-StoryDefinition is loaded
+PersistentStorySystem moves global systems
+to DontDestroyOnLoad
+        │
+        ▼
+StoryNavigationManager resolves
+the Shared Origin state
+        │
+        ▼
+XR Origin or camera rig moves
+to StoryOriginAnchor
+        │
+        ▼
+Shared Origin media starts
+when configured
         │
         ▼
 Radial menu is generated or rebound
         │
         ▼
-Introduction media starts
-        │
-        ▼
 User selects a viewpoint
         │
         ▼
-Introduction media stops and resets
+Shared Origin media stops and resets
         │
         ▼
 Destination branch scene is loaded if required
@@ -914,24 +1002,28 @@ Destination branch scene is loaded if required
 Destination viewpoint is located
         │
         ▼
-Previous viewpoint exits and resets its media
-        │
-        ▼
 XR Origin or camera rig is moved
         │
         ▼
 Destination viewpoint enters
 and starts its media from the beginning
         │
+        ▼
+Shared Origin scene is unloaded
+        │
         ├── Same branch:
         │       Move without reloading the scene
         │
-        └── Different branch:
-                Load the destination branch
-                Then unload the previous branch
+        ├── Different branch:
+        │       Load the destination branch
+        │       Then unload the previous branch
+        │
+        └── Return to Shared Origin:
+                Load SharedOrigin additively
+                Move to StoryOriginAnchor
+                Enter Shared Origin media
+                Unload the previous branch
 ```
-
----
 
 ## Recommended Authoring Workflow
 
@@ -948,10 +1040,10 @@ and starts its media from the beginning
 10. Add StoryViewpointMediaController where viewpoint media is required.
 11. Assign audio, Animators, Timelines, particles and active objects.
 12. Disable Play On Awake on controlled media.
-13. Configure the persistent bootstrap scene.
-14. Configure the introduction media.
+13. Configure the Shared Origin scene.
+14. Configure `PersistentStorySystem` and the optional Shared Origin media.
 15. Configure and generate the radial menu.
-16. Add the bootstrap and branch scenes to the active Build Profile.
+16. Add the Shared Origin and branch scenes to the active Build Profile.
 17. Test navigation within the same Branch.
 18. Test navigation between Branches.
 19. Verify that media stops, resets and restarts on re-entry.
@@ -963,13 +1055,15 @@ and starts its media from the beginning
 | Term | Meaning |
 |---|---|
 | Story | Complete multiperspective narrative |
+| Shared Origin | Common least-focalised narrative state shared by all perspectives |
 | Branch | One stakeholder or thematic perspective |
 | Branch Scene | The Unity scene assigned to a branch |
 | Viewpoint | A spatial observation position inside a branch scene |
 | Viewpoint Definition | Narrative metadata stored in `StoryDefinition` |
 | StoryViewpoint | Scene component defining the actual spatial transform |
-| Navigation Manager | Runtime component that loads scenes and activates viewpoints |
-| Radial Menu | UI representation of branches and viewpoints |
+| StoryOriginAnchor | Scene component defining the Shared Origin navigation transform |
+| Navigation Manager | Runtime component that loads narrative scenes and activates the Shared Origin or viewpoints |
+| Radial Menu | UI representation of the Shared Origin, branches and viewpoints |
 
 Avoid using `StoryScene` for items that actually represent viewpoints.
 
