@@ -972,40 +972,6 @@ Add the Shared Origin scene and every branch scene.
 
 ---
 
-## Suggested Script Architecture
-
-```text
-StoryDefinition.cs
-StoryOriginDefinition.cs
-StoryBranch.cs
-StoryViewpointDefinition.cs
-BranchSceneMetadata.cs
-StoryOriginAnchor.cs
-StoryViewpoint.cs
-StoryViewpointRegistry.cs
-StoryViewpointMediaController.cs
-StoryViewpointProgress.cs
-StoryOriginMediaController.cs
-StoryNavigationRequest.cs
-StoryNavigationManager.cs
-StoryRigMover.cs
-StoryOriginButton.cs
-StoryViewpointButton.cs
-StoryBranchLabel.cs
-StoryRadialMenuGenerator.cs
-PersistentStorySystem.cs
-```
-
-Editor tools may include:
-
-```text
-StoryBranchSceneGenerator.cs
-StorySceneGenerationUtility.cs
-StoryBuildProfileUtility.cs
-StoryRadialMenuGeneratorEditor.cs
-StoryViewpointProgressPrefabSetup.cs
-```
-
 ## Runtime Workflow
 
 ```text
