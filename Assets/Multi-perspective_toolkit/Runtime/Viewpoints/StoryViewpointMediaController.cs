@@ -8,13 +8,13 @@ using UnityEngine.Playables;
 /// Entering the viewpoint starts all assigned media from the beginning.
 /// Exiting the viewpoint stops all media and restores its initial state so
 /// that the complete sequence restarts when the user enters again.
+///
+/// A viewpoint is considered completed when its assigned narration finishes
+/// naturally while the viewpoint is active.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class StoryViewpointMediaController : MonoBehaviour
 {
-    /// <summary>
-    /// Configuration for one Animator controlled by the viewpoint.
-    /// </summary>
     [Serializable]
     private sealed class AnimatorMedia
     {
@@ -45,6 +45,23 @@ public sealed class StoryViewpointMediaController : MonoBehaviour
         "becomes active."
     )]
     private AudioSource[] audioSources;
+
+    [Header("Progress Completion")]
+
+    [SerializeField]
+    [Tooltip(
+        "Narration AudioSource whose natural completion marks this " +
+        "viewpoint as completed."
+    )]
+    private AudioSource narrationAudio;
+
+    [SerializeField]
+    [Min(0f)]
+    [Tooltip(
+        "Tolerance in seconds used when deciding whether the narration " +
+        "reached the end of its clip."
+    )]
+    private float completionTolerance = 0.1f;
 
     [Header("Animations")]
 
@@ -90,22 +107,29 @@ public sealed class StoryViewpointMediaController : MonoBehaviour
     )]
     private bool initializeAsInactive = true;
 
-    /// <summary>
-    /// Indicates whether this viewpoint's media is currently active.
-    /// </summary>
+    private StoryNavigationManager navigationManager;
+
+    private bool completionReported;
+    private bool narrationStarted;
+    private float furthestNarrationTime;
+
     public bool IsActive { get; private set; }
 
     private void Awake()
     {
+        ResolveNavigationManager();
+
         if (initializeAsInactive)
         {
             ResetAllMedia();
         }
     }
 
-    /// <summary>
-    /// Starts all assigned media from the beginning.
-    /// </summary>
+    private void Update()
+    {
+        MonitorNarrationCompletion();
+    }
+
     public void EnterViewpoint()
     {
         if (IsActive)
@@ -115,25 +139,35 @@ public sealed class StoryViewpointMediaController : MonoBehaviour
 
         IsActive = true;
 
+        completionReported = false;
+        narrationStarted = false;
+        furthestNarrationTime = 0f;
+
         ActivateObjects();
         StartAnimatorsFromBeginning();
         StartAudioFromBeginning();
         StartTimelinesFromBeginning();
         StartParticlesFromBeginning();
+
+        if (narrationAudio != null &&
+            narrationAudio.clip != null &&
+            narrationAudio.isPlaying)
+        {
+            narrationStarted = true;
+        }
     }
 
-    /// <summary>
-    /// Stops all media and restores its initial state.
-    /// </summary>
     public void ExitViewpoint()
     {
         IsActive = false;
+
+        completionReported = false;
+        narrationStarted = false;
+        furthestNarrationTime = 0f;
+
         ResetAllMedia();
     }
 
-    /// <summary>
-    /// Forces every assigned media object back to its initial state.
-    /// </summary>
     public void ResetAllMedia()
     {
         StopAndResetAudio();
@@ -141,6 +175,89 @@ public sealed class StoryViewpointMediaController : MonoBehaviour
         StopAndClearParticles();
         StopAndResetAnimators();
         DeactivateObjects();
+    }
+
+    private void MonitorNarrationCompletion()
+    {
+        if (!IsActive ||
+            completionReported ||
+            narrationAudio == null ||
+            narrationAudio.clip == null ||
+            narrationAudio.loop)
+        {
+            return;
+        }
+
+        if (narrationAudio.isPlaying)
+        {
+            narrationStarted = true;
+
+            furthestNarrationTime =
+                Mathf.Max(
+                    furthestNarrationTime,
+                    narrationAudio.time
+                );
+
+            return;
+        }
+
+        if (!narrationStarted)
+        {
+            return;
+        }
+
+        float clipLength =
+            narrationAudio.clip.length;
+
+        bool reachedEnd =
+            furthestNarrationTime >=
+            Mathf.Max(
+                0f,
+                clipLength - completionTolerance
+            );
+
+        if (!reachedEnd)
+        {
+            return;
+        }
+
+        ReportCompletion();
+    }
+
+    private void ReportCompletion()
+    {
+        if (completionReported)
+        {
+            return;
+        }
+
+        completionReported = true;
+
+        ResolveNavigationManager();
+
+        if (navigationManager == null)
+        {
+            Debug.LogWarning(
+                "The viewpoint narration completed, but no " +
+                "StoryNavigationManager was found.",
+                this
+            );
+
+            return;
+        }
+
+        navigationManager.MarkCurrentViewpointCompleted();
+    }
+
+    private void ResolveNavigationManager()
+    {
+        if (navigationManager != null)
+        {
+            return;
+        }
+
+        navigationManager =
+            FindFirstObjectByType<StoryNavigationManager>();
     }
 
     private void StartAudioFromBeginning()
@@ -230,9 +347,6 @@ public sealed class StoryViewpointMediaController : MonoBehaviour
 
             Animator animator = media.animator;
 
-            /*
-             * The Animator must be enabled while its initial state is restored.
-             */
             animator.enabled = true;
             animator.Rebind();
             animator.Update(0f);
@@ -248,10 +362,6 @@ public sealed class StoryViewpointMediaController : MonoBehaviour
                 animator.Update(0f);
             }
 
-            /*
-             * Disable after resetting so the pose remains at the initial state
-             * until the viewpoint is entered again.
-             */
             animator.enabled = false;
         }
     }

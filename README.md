@@ -21,6 +21,8 @@ The current toolkit includes:
 - Optional Shared Origin and viewpoint thumbnails and titles.
 - Shared-origin and viewpoint-specific media playback.
 - Complete media stop, reset and restart when leaving and re-entering narrative states.
+- Session-only viewpoint progress tracking with `NotVisited`, `Partial` and `Completed` states.
+- Radial-menu progress overlays: transparent for unvisited viewpoints, semi-transparent grey for partially viewed viewpoints and semi-transparent green for completed viewpoints.
 - A persistent runtime system containing global navigation, XR and UI infrastructure.
 
 ---
@@ -519,6 +521,33 @@ Layer
 Do not add the viewpoint root itself to `Active Objects`, because disabling it
 would also disable the `StoryViewpoint` and its media controller.
 
+### Viewpoint Progress Completion
+
+Viewpoint progress is tracked only for the current runtime session.
+
+The available states are:
+
+```text
+NotVisited
+Partial
+Completed
+```
+
+A viewpoint becomes `Partial` after navigation to it succeeds and the viewpoint
+is entered.
+
+A viewpoint becomes `Completed` when the `AudioSource` assigned as
+`Narration Audio` in `StoryViewpointMediaController` reaches the natural end of
+its non-looping audio clip.
+
+If the user leaves before the narration finishes, the viewpoint remains
+`Partial`. When re-entered, its media restarts from the beginning as usual.
+Once a viewpoint is `Completed`, its progress does not return to `Partial`.
+
+The progress state is stored only in memory by `StoryNavigationManager`.
+It survives additive scene changes during the experience but is discarded when
+the application or Play Mode stops.
+
 ## Scene Organisation
 
 Each branch should have its own Unity scene.
@@ -698,6 +727,7 @@ Its responsibilities include:
 - Unloading the previous branch scene after successful navigation.
 - Reporting missing branches, scenes or viewpoints.
 - Preventing simultaneous conflicting navigation requests.
+- Tracking session-only viewpoint progress and notifying the UI when progress changes.
 
 ## Moving the Camera or XR Origin
 
@@ -750,6 +780,18 @@ Each viewpoint item may contain:
 - A circular thumbnail.
 - The viewpoint title.
 - A button linked to the branch and viewpoint IDs.
+- A progress overlay (`ProgressDim`) placed over the thumbnail.
+
+The progress overlay represents the current session state:
+
+```text
+NotVisited -> transparent
+Partial    -> semi-transparent grey
+Completed  -> semi-transparent green
+```
+
+`ProgressDim` should have `Raycast Target` disabled so that it does not block
+button interaction.
 
 The branch label is placed beyond the final viewpoint item on its radial
 direction.
@@ -942,6 +984,7 @@ StoryOriginAnchor.cs
 StoryViewpoint.cs
 StoryViewpointRegistry.cs
 StoryViewpointMediaController.cs
+StoryViewpointProgress.cs
 StoryOriginMediaController.cs
 StoryNavigationRequest.cs
 StoryNavigationManager.cs
@@ -960,6 +1003,7 @@ StoryBranchSceneGenerator.cs
 StorySceneGenerationUtility.cs
 StoryBuildProfileUtility.cs
 StoryRadialMenuGeneratorEditor.cs
+StoryViewpointProgressPrefabSetup.cs
 ```
 
 ## Runtime Workflow
@@ -1009,6 +1053,17 @@ Destination viewpoint enters
 and starts its media from the beginning
         │
         ▼
+Viewpoint progress becomes Partial
+and its radial-menu overlay becomes grey
+        │
+        ├── Narration finishes:
+        │       Progress becomes Completed
+        │       Overlay becomes green
+        │
+        └── User leaves early:
+                Progress remains Partial
+        │
+        ▼
 Shared Origin scene is unloaded
         │
         ├── Same branch:
@@ -1039,15 +1094,18 @@ Shared Origin scene is unloaded
 9. Position and rotate the viewpoints visually.
 10. Add StoryViewpointMediaController where viewpoint media is required.
 11. Assign audio, Animators, Timelines, particles and active objects.
-12. Disable Play On Awake on controlled media.
-13. Configure the Shared Origin scene.
-14. Configure `PersistentStorySystem` and the optional Shared Origin media.
-15. Configure and generate the radial menu.
-16. Add the Shared Origin and branch scenes to the active Build Profile.
-17. Test navigation within the same Branch.
-18. Test navigation between Branches.
-19. Verify that media stops, resets and restarts on re-entry.
-20. Create and test a standalone build.
+12. Assign the viewpoint's narration `AudioSource` to `Narration Audio`.
+13. Disable Play On Awake on controlled media and disable Loop on the narration used for completion.
+14. Ensure the viewpoint-button prefab contains `ThumbnailBorder/ThumbnailMask/ProgressDim`.
+15. Configure the Shared Origin scene.
+16. Configure `PersistentStorySystem` and the optional Shared Origin media.
+17. Configure and generate the radial menu.
+18. Add the Shared Origin and branch scenes to the active Build Profile.
+19. Test navigation within the same Branch.
+20. Test navigation between Branches.
+21. Verify transparent -> grey -> green viewpoint progress behaviour.
+22. Verify that media stops, resets and restarts on re-entry.
+23. Create and test a standalone build.
 ```
 
 ## Terminology

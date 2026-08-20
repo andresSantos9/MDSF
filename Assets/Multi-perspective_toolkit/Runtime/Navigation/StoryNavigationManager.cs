@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Events;
@@ -55,6 +57,19 @@ public sealed class StoryNavigationManager : MonoBehaviour
     private Coroutine navigationCoroutine;
 
     /*
+     * Runtime-only viewpoint progress.
+     * This dictionary is never serialized or written to disk.
+     */
+    private readonly Dictionary<string, StoryViewpointProgress> viewpointProgress =
+        new Dictionary<string, StoryViewpointProgress>();
+
+    /// <summary>
+    /// Raised whenever the runtime progress of a viewpoint changes.
+    /// Arguments: branchId, viewpointId, new progress state.
+    /// </summary>
+    public event Action<string, string, StoryViewpointProgress> ViewpointProgressChanged;
+
+    /*
      * Current narrative state.
      */
     private string currentBranchId;
@@ -92,6 +107,62 @@ public sealed class StoryNavigationManager : MonoBehaviour
 
     public bool IsNavigating =>
         navigationCoroutine != null;
+
+    /// <summary>
+    /// Returns the current runtime progress for one viewpoint.
+    /// Viewpoint IDs are scoped by branch ID.
+    /// </summary>
+    public StoryViewpointProgress GetViewpointProgress(
+        string branchId,
+        string viewpointId)
+    {
+        if (string.IsNullOrWhiteSpace(branchId) ||
+            string.IsNullOrWhiteSpace(viewpointId))
+        {
+            return StoryViewpointProgress.NotVisited;
+        }
+
+        string key = GetViewpointProgressKey(
+            branchId,
+            viewpointId
+        );
+
+        return viewpointProgress.TryGetValue(
+            key,
+            out StoryViewpointProgress progress
+        )
+            ? progress
+            : StoryViewpointProgress.NotVisited;
+    }
+
+    /// <summary>
+    /// Marks the currently active viewpoint as completed.
+    /// Intended to be called by the active viewpoint media controller.
+    /// </summary>
+    public void MarkCurrentViewpointCompleted()
+    {
+        if (isAtOrigin ||
+            string.IsNullOrWhiteSpace(currentBranchId) ||
+            string.IsNullOrWhiteSpace(currentViewpointId))
+        {
+            return;
+        }
+
+        SetViewpointProgress(
+            currentBranchId,
+            currentViewpointId,
+            StoryViewpointProgress.Completed
+        );
+    }
+
+    /// <summary>
+    /// Clears all runtime viewpoint progress for a restarted experience.
+    /// No data is persisted between application sessions.
+    /// </summary>
+    public void ResetViewpointProgress()
+    {
+        viewpointProgress.Clear();
+    }
 
     private void Start()
     {
@@ -764,6 +835,17 @@ public sealed class StoryNavigationManager : MonoBehaviour
         activeViewpoint.Enter();
 
         /*
+         * A viewpoint becomes partially viewed only after navigation has
+         * succeeded and the destination viewpoint has actually been entered.
+         * Completed viewpoints never regress back to Partial.
+         */
+        SetViewpointProgress(
+            currentBranchId,
+            currentViewpointId,
+            StoryViewpointProgress.Partial
+        );
+
+        /*
          * If we arrived from another branch, unload the previous branch.
          */
         if (!string.IsNullOrWhiteSpace(
@@ -1086,6 +1168,58 @@ public sealed class StoryNavigationManager : MonoBehaviour
         return string.IsNullOrWhiteSpace(path)
             ? string.Empty
             : path.Replace("\\", "/").Trim();
+    }
+
+    // ---------------------------------------------------------------------
+    // VIEWPOINT PROGRESS
+    // ---------------------------------------------------------------------
+
+    private void SetViewpointProgress(
+        string branchId,
+        string viewpointId,
+        StoryViewpointProgress newProgress)
+    {
+        if (string.IsNullOrWhiteSpace(branchId) ||
+            string.IsNullOrWhiteSpace(viewpointId))
+        {
+            return;
+        }
+
+        StoryViewpointProgress currentProgress =
+            GetViewpointProgress(
+                branchId,
+                viewpointId
+            );
+
+        /*
+         * Progress is monotonic:
+         * NotVisited -> Partial -> Completed.
+         */
+        if (newProgress <= currentProgress)
+        {
+            return;
+        }
+
+        string key = GetViewpointProgressKey(
+            branchId,
+            viewpointId
+        );
+
+        viewpointProgress[key] =
+            newProgress;
+
+        ViewpointProgressChanged?.Invoke(
+            branchId,
+            viewpointId,
+            newProgress
+        );
+    }
+
+    private static string GetViewpointProgressKey(
+        string branchId,
+        string viewpointId)
+    {
+        return branchId.Trim() + ":" + viewpointId.Trim();
     }
 
     // ---------------------------------------------------------------------

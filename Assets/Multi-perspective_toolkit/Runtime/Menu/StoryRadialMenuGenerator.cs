@@ -1010,7 +1010,10 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             return false;
         }
 
-        if (itemPrefab.GetComponent<StoryViewpointButton>() == null)
+        StoryViewpointButton itemViewpointButton =
+            itemPrefab.GetComponent<StoryViewpointButton>();
+
+        if (itemViewpointButton == null)
         {
             Debug.LogError(
                 $"The prefab '{itemPrefab.name}' requires a " +
@@ -1019,6 +1022,18 @@ public sealed class StoryRadialMenuGenerator : MonoBehaviour
             );
 
             return false;
+        }
+
+        if (!itemViewpointButton.HasProgressDim)
+        {
+            Debug.LogWarning(
+                $"The prefab '{itemPrefab.name}' has no ProgressDim Image. " +
+                "Expected hierarchy: " +
+                "ThumbnailBorder/ThumbnailMask/ProgressDim. " +
+                "The menu will still generate, but viewpoint progress " +
+                "will not be visible.",
+                itemPrefab
+            );
         }
 
         if (branchLabelPrefab != null)
