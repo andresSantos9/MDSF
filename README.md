@@ -1,4 +1,4 @@
-# Multiperspective Data Story-telling Framework (MDSF) Toolkit
+# Multiperspective Data Storytelling Framework (MDSF) Toolkit
 
 A reusable Unity toolkit for authoring immersive stories that present the same topic through multiple stakeholder or thematic perspectives.
 
