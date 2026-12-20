@@ -681,7 +681,8 @@ MIT Licence
 
 ## Citation
 
-This repository contains the prototype developed for the paper:
+This repository contains the prototype developed for the following paper. If you find the toolkit useful or plan to use it in your research or projects, we kindly encourage you to cite the following reference:
+
 ```text
 To add citation
 ```
