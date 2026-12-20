@@ -1,5 +1,9 @@
 # Multiperspective Data Storytelling Framework (MDSF) Toolkit
 
+This repository contains the prototype developed for the paper:
+
+> To add citation
+
 A reusable Unity toolkit for authoring immersive stories that present a common topic through multiple stakeholder or thematic perspectives.
 
 The toolkit organises a story around a single **Shared Origin** and a collection of **branches**. Each branch represents a perspective and contains authored **viewpoints** that sample its focalisation continuum. The Shared Origin provides the least-focalised narrative state and belongs to no individual perspective.
