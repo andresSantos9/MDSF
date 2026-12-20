@@ -1,8 +1,9 @@
 # Multiperspective Data Storytelling Framework (MDSF) Toolkit
 
 This repository contains the prototype developed for the paper:
-
-> To add citation
+```text
+To add citation
+```
 
 A reusable Unity toolkit for authoring immersive stories that present a common topic through multiple stakeholder or thematic perspectives.
 
@@ -680,4 +681,8 @@ MIT Licence
 
 ## Citation
 
-The project associated publication citation should be added here when they are established.
+This repository contains the prototype developed for the paper:
+```text
+To add citation
+```
+
