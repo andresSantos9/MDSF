@@ -675,7 +675,7 @@ The generator reuses assets at the expected scene paths, so explicitly review sc
 
 
 
-## License and citation
+## License
 
 MIT Licence
 
