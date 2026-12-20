@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1cbee4c41f136d468c0c6d663c79860, type: 3}
+  m_Name: UME
+  m_EditorClassIdentifier: Assembly-CSharp::StoryDefinition
+  storyId: 2
+  storyTitle: Urban Mobility & Emissions
+  description: Example of an alternative MDSF story configuration addressing the
+    transition towards low-emission urban mobility, comprising a shared origin, three
+    stakeholder perspectives and two focalisation levels per perspective.
+  sharedOrigin:
+    title: Urban Mobility & Emissions
+    description: 
+    thumbnail: {fileID: 21300000, guid: b7c7f22c83e085746a40c205ea6cd55f, type: 3}
+    sceneAsset: {fileID: 102900000, guid: 77016f2513158c84aa815a9fe41a13bc, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/UrbanMobility&Emissions/Scenes/SharedOrigin.unity
+  branches:
+  - branchId: Residents
+    branchTitle: Residents
+    description: Perspective that tells the story from people living in the neighborhood
+    sceneAsset: {fileID: 102900000, guid: 18fd62873cdd27345814580e29c30ac9, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/UrbanMobility&Emissions/Scenes/Residents.unity
+    viewpoints:
+    - viewpointId: resident01
+      displayTitle: Neighbourhood air quality
+      description: Describe the quality of air that people has in their neighbourhoods
+      thumbnail: {fileID: 21300000, guid: 62d7ede0ed5c04441aa21a92657f8815, type: 3}
+    - viewpointId: resident02
+      displayTitle: Resident's lived experience
+      description: Shows how resident experience it
+      thumbnail: {fileID: 21300000, guid: f81203f3c899d4244afab3643fc0fdd9, type: 3}
+  - branchId: commuters
+    branchTitle: Commuters
+    description: Perspective of people that use every day transportations
+    sceneAsset: {fileID: 102900000, guid: b3a3993a1349693479fa042916d622f0, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/UrbanMobility&Emissions/Scenes/commuters.unity
+    viewpoints:
+    - viewpointId: commuters01
+      displayTitle: Travel times and transport accessibility
+      description: Describe the dayle routines of commuters in terms of travel times
+        and transport accesibility
+      thumbnail: {fileID: 21300000, guid: 7a27f534f38ae65428258760d3c7ec3e, type: 3}
+    - viewpointId: commuters02
+      displayTitle: Commuter's daily journey
+      description: Perspective of the commuter to experience the every day traveling
+        times
+      thumbnail: {fileID: 21300000, guid: 5640ff38b4ddb104093fc347eac126ac, type: 3}
+  - branchId: localRetailers
+    branchTitle: Local retailers
+    description: Perspective of local retailers who relies on transportation.
+    sceneAsset: {fileID: 102900000, guid: 1520f14719a818f43919ff3ae72cd260, type: 3}
+    scenePath: Assets/Multi-perspective_toolkit/Samples/UrbanMobility&Emissions/Scenes/localRetailers.unity
+    viewpoints:
+    - viewpointId: localRetailers01
+      displayTitle: Customer access and delivery logistics
+      description: Overview of the reliance of local retailers to access customer
+        and the logistics for delivery.
+      thumbnail: {fileID: 21300000, guid: 87383b2c096bdb647b585c548236da11, type: 3}
+    - viewpointId: localRetailers02
+      displayTitle: Retailers everyday experience
+      description: Describe the everyday experience from the point of view of the
+        local retailer
+      thumbnail: {fileID: 21300000, guid: 8f1df6ddf23626e428ff052f8766484b, type: 3}
