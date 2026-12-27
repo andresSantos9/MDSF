@@ -32,8 +32,8 @@ Authors define the narrative structure, design the spatial environments, and cho
 - [Updating an existing story](#updating-an-existing-story)
 - [Troubleshooting](#troubleshooting)
 - [Terminology](#terminology)
-- [Source code and references](#source-code-and-references)
-- [License and citation](#license-and-citation)
+- [Licence](#License)
+- [Citation](#Citation)
 
 ## Requirements and installation
 
